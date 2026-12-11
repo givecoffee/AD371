@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FirstFrost, observed: JSON logs, private metrics and alerts on what users feel — AD371 Week 08</title>
+<meta name="description" content="FirstFrost logs every request as structured JSON with a request id, exposes RED metrics to Prometheus on a private port with bounded labels and a latency histogram, alerts on error rate, p95 latency and a down API, and shows it all on a provisioned Grafana dashboard. AD371 Week 08.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 08 · Telemetry &amp; alerting</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Know before the gardener does</p>
+    <h1>FirstFrost</h1>
+    <p class="lede">Every request leaves a line you can search, every replica reports how it’s doing, and an alert fires only when people would notice.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/givecoffee/firstfrost/pull/52">View the pull request</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week08-observability/README.md">README &amp; QA checklist</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 08 build in review. Runs locally with Docker Compose and Node 26; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why now</h2>
+      <div class="prose">
+        <p>Last week FirstFrost learned to add API replicas when an evening gets busy. That also made it harder to see. A failed request could have happened on any of six replicas, and the only way to know the API was down was for someone to say so.</p>
+        <p>So this week every service writes one JSON line per request with an id that follows it through the system, every replica counts its requests, errors and response times, and three alerts watch for the things a gardener would actually feel.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="flow-h">
+    <div class="wrap grid">
+      <h2 id="flow-h">The topology</h2>
+      <figure>
+        <div class="stat">
+          <div><b>5 s</b><span>How often Prometheus reads every replica, found by name as they come and go.</span></div>
+          <div><b>3</b><span>Alerts: too many errors, too slow, or no API at all.</span></div>
+          <div><b>0</b><span>Ports open to the internet for any of it. The dashboards listen on the server itself.</span></div>
+        </div>
+        <div class="diagram" style="margin-top:28px">
+          <svg viewBox="0 0 868 400" role="img" aria-labelledby="f-title f-desc">
+            <title id="f-title">Where FirstFrost's logs and metrics go</title>
+            <desc id="f-desc">The browser reaches the API replicas through the Caddy load balancer, which forwards only paths under /api to the app's port. Each replica writes a JSON line per request to standard output, which Docker collects. Each replica also serves Prometheus metrics on a second, private port. Prometheus, on an internal metrics network, finds the replicas by name every five seconds, reads their metrics and evaluates three alert rules. Firing alerts go to Alertmanager. Grafana, on its own ops network, reads only from Prometheus. The dashboards listen on the server's loopback address only.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="bx" x="16" y="70" width="120" height="58" rx="8"/><text class="t-name" x="76" y="96" text-anchor="middle">Browser</text><text class="t-sub" x="76" y="116" text-anchor="middle">garden page</text>
+            <rect class="bx" x="176" y="70" width="120" height="58" rx="8"/><text class="t-name" x="236" y="96" text-anchor="middle">lb · Caddy</text><text class="t-sub" x="236" y="116" text-anchor="middle">forwards /api/* only</text>
+            <path class="wire" d="M136 99H174" marker-end="url(#ah)"/>
+
+            <rect class="tier priv" x="330" y="30" width="200" height="150" rx="10"/>
+            <text class="t-tier" x="344" y="52">API REPLICAS 1–6</text><text class="t-ip" x="344" y="70">app network</text>
+            <rect class="bx key" x="350" y="82" width="160" height="38" rx="8"/><text class="t-name" x="430" y="106" text-anchor="middle">:8080 the app</text>
+            <rect class="bx key" x="350" y="130" width="160" height="38" rx="8"/><text class="t-name" x="430" y="154" text-anchor="middle">:9464 /metrics</text>
+            <path class="wire" d="M296 99H348" marker-end="url(#ah)"/>
+
+            <rect class="bx" x="600" y="70" width="250" height="58" rx="8"/><text class="t-name" x="725" y="96" text-anchor="middle">stdout → docker logs</text><text class="t-sub" x="725" y="116" text-anchor="middle">one JSON line per request, request id</text>
+            <path class="wire" d="M510 99H598" marker-end="url(#ah)"/><text class="t-wire" x="520" y="91">JSON</text>
+
+            <rect class="tier priv" x="330" y="220" width="520" height="80" rx="10"/>
+            <text class="t-tier" x="640" y="242">METRICS NETWORK · INTERNAL</text>
+            <rect class="bx key" x="350" y="250" width="180" height="40" rx="8"/><text class="t-name" x="440" y="275" text-anchor="middle">Prometheus · 3 rules</text>
+            <rect class="bx" x="640" y="250" width="190" height="40" rx="8"/><text class="t-name" x="735" y="275" text-anchor="middle">Alertmanager</text>
+            <path class="wire" d="M430 248V170" marker-end="url(#ah)"/><text class="t-wire" x="438" y="212">scrape, 5 s</text>
+            <path class="wire" d="M530 270H638" marker-end="url(#ah)"/><text class="t-wire" x="546" y="262">firing</text>
+
+            <rect class="tier" x="330" y="314" width="520" height="78" rx="10"/>
+            <text class="t-tier" x="640" y="334">OPS NETWORK</text>
+            <rect class="bx" x="350" y="332" width="180" height="44" rx="8"/><text class="t-name" x="440" y="359" text-anchor="middle">Grafana</text>
+            <text class="t-sub" x="560" y="364">UIs on 127.0.0.1 only: :3000 · :9090 · :9093</text>
+            <path class="wire" d="M440 330V292" marker-end="url(#ah)"/><text class="t-wire" x="448" y="314">PromQL</text>
+            <circle class="dot" r="4"><animateMotion dur="2.6s" repeatCount="indefinite" path="M136 99H348M430 248V170"/></circle>
+          </svg>
+        </div>
+        <figcaption>The load balancer never forwards the metrics port, so the only way to read it is from inside the private networks.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>Every line is data</h3><p class="why">Logs are JSON with a time, a level, the route, the status code and how long it took, so a question like “which 500s came from the frost check” is one filter, not a search through text.</p></li>
+        <li><span class="num">02</span><h3>One id from click to queue</h3><p class="why">Each request gets an id that comes back in a response header and travels with a frost check through the queue, so a bug report leads straight to every line it touched.</p></li>
+        <li><span class="num">03</span><h3>Count by template, never by id</h3><p class="why">Requests are labelled <code>/api/gardens/:id</code>, not with the garden’s real id. A new garden never adds a new series, so the metrics stay the same size however many people use the app.</p></li>
+        <li><span class="num">04</span><h3>Percentiles, not averages</h3><p class="why">Response times go into a histogram with a bucket at the 500 ms target, so the slow tail shows up as a p95 instead of hiding inside a comfortable average.</p></li>
+        <li><span class="num">05</span><h3>Alert on symptoms</h3><p class="why">Errors, slow answers and a down API page someone. Busy CPU doesn’t: the autoscaler already acts on it, and it only matters if people feel it.</p></li>
+        <li><span class="num">06</span><h3>Quiet on a quiet night</h3><p class="why">The error and latency alerts need some traffic and a full minute of trouble, so two failed requests at 3 a.m. don’t wake anyone. Tests prove the quiet cases stay quiet.</p></li>
+        <li><span class="num">07</span><h3>Metrics stay private</h3><p class="why">Metrics are on a second port the load balancer never forwards, rather than a path that has to be remembered and blocked. Grafana can reach Prometheus and nothing else.</p></li>
+        <li><span class="num">08</span><h3>Dashboards from files</h3><p class="why">The data source and dashboard are in the repository, so a fresh server starts with the same view, and nobody edits production charts by hand.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA: inject, watch, recover</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Request log</td><td>JSON with route, status and request id</td><td>Every line valid JSON; id matches the response header</td></tr>
+              <tr><td>Error request</td><td>Error level with a stack</td><td><code>InjectedFailure</code>, stack into the source file</td></tr>
+              <tr><td>/metrics</td><td>HELP, TYPE, counters, buckets</td><td>RED metrics and a 500 ms bucket; 404 from outside</td></tr>
+              <tr><td>Targets</td><td>Every replica UP</td><td>One target per replica, found by name</td></tr>
+              <tr><td>Error flood</td><td>Pending, then firing</td><td>Pending within 10 s, firing at about 70 s</td></tr>
+              <tr><td>Slow requests</td><td>Latency alert fires</td><td>Firing at about 130 s</td></tr>
+              <tr><td>Recovery</td><td>Alerts clear on their own</td><td>Cleared after clean traffic</td></tr>
+              <tr><td>API stopped</td><td>One alert, not three</td><td><code>ApiDown</code> fires; the others are held back</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>The API’s 109 tests run against real databases, 15 of them on logs and metrics. <code>promtool</code> tests every alert rule, including the cases that must stay quiet, and <code>scripts/obs-qa.sh</code> injects real errors into the full stack in CI and waits for the alerts to fire and clear.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the logging, metrics, alert rules and dashboard, and ran them against real traffic. Running them is what caught the problems: the production bundle renamed every error class to two letters, so the logs said <code>Qd</code> where the source said <code>InjectedFailure</code>, and one of the alert checks compared numbers in a way that returned the count instead of yes or no.</p>
+        <p>The prompt, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-08.md">Week 08 AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">What it buys</h2>
+      <div class="prose">
+        <p>When a cold snap brings everyone to the app at once, FirstFrost can now say whether people are getting answers, how fast, and from which replica, without anyone reading logs by hand.</p>
+        <p>And when something does go wrong, the first person to know is the one who can fix it, with a runbook that says where to look.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FirstFrost · AD371 Week 08</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
