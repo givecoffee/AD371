@@ -1,0 +1,290 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FirstFrost’s frost checks, off the request path — AD371 Week 06</title>
+<meta name="description" content="FirstFrost answers a frost check with 202 Accepted in milliseconds and hands the work to a worker through RabbitMQ: durable quorum queues, publisher confirms, manual acknowledgements, delayed retries and a dead-letter queue. AD371 Week 06.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 06 · Asynchronous processing</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Work that shouldn’t make you wait</p>
+    <h1>FirstFrost</h1>
+    <p class="lede">Ask which plants tonight’s frost will hurt, get an answer in milliseconds, and let a worker do the rest.</p>
+    <div class="actions">
+      <!-- LINKS: switch to main or a w06-async tag once PR #48 merges. -->
+      <a class="btn primary" href="https://github.com/givecoffee/firstfrost/pull/48">View the pull request</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week06-async/README.md">README &amp; QA checklist</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 06 build in review. Runs locally with Docker Compose; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why a queue</h2>
+      <div class="prose">
+        <p>Last week FirstFrost learned what you grow. This week it answers the question the app is named for: if tonight drops to −2 °C, which of these plants won’t make it? That means reading every planting and its crop’s limit, and later it will mean calling a weather service. None of that should hold a browser request open.</p>
+        <p>So the request only records the job and hands it to RabbitMQ. The API answers <code>202 Accepted</code> with the job’s address, the page checks back every second, and a separate worker does the reading. If the worker is down, jobs wait in the queue. If it crashes mid-job, the broker gives the job to the next worker.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="flow-h">
+    <div class="wrap grid">
+      <h2 id="flow-h">The flow</h2>
+      <figure>
+        <div class="stat">
+          <div><b>68 ms</b><span>From pressing the button to 202 Accepted, against the dev stack.</span></div>
+          <div><b>3</b><span>Tries for a job that hits an error, five seconds apart.</span></div>
+          <div><b>0</b><span>Messages lost when the worker is stopped, killed or restarted.</span></div>
+        </div>
+        <div class="diagram" style="margin-top:28px">
+          <svg viewBox="0 0 868 360" role="img" aria-labelledby="f-title f-desc">
+            <title id="f-title">How a frost check moves through FirstFrost</title>
+            <desc id="f-desc">The browser posts a frost check to the API. The API writes a queued row to Postgres, publishes a persistent message to the frost.jobs exchange and waits for the broker's confirmation, then answers 202 Accepted. The exchange routes the message to the frost.checks quorum queue. The worker takes one message at a time, writes the result to Postgres and only then acknowledges the message. If the work fails with a temporary error, the worker sends a copy to a retry queue that hands it back to frost.jobs after five seconds. After the third failure, or for a message it can't read, the message goes to the frost.checks.dead queue. Meanwhile the browser asks the API for the job's status every second.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="bx" x="16" y="40" width="130" height="58" rx="8"/><text class="t-name" x="81" y="66" text-anchor="middle">Browser</text><text class="t-sub" x="81" y="86" text-anchor="middle">Check frost risk</text>
+            <rect class="bx key" x="16" y="190" width="130" height="58" rx="8"/><text class="t-name" x="81" y="216" text-anchor="middle">api</text><text class="t-sub" x="81" y="236" text-anchor="middle">202 + Location</text>
+            <path class="wire" d="M66 98V188" marker-end="url(#ah)"/><text class="t-wire" x="20" y="148">POST</text>
+            <path class="wire soft" d="M106 188V100" marker-end="url(#ah)"/><text class="t-wire" x="112" y="148">poll 1 s</text>
+
+            <rect class="tier priv" x="196" y="12" width="436" height="300" rx="10"/>
+            <text class="t-tier" x="212" y="36">RABBITMQ 4.4 · QUORUM QUEUES</text><text class="t-ip" x="212" y="54">persistent, confirmed, max 10,000</text>
+            <rect class="bx" x="216" y="190" width="120" height="58" rx="8"/><text class="t-name" x="276" y="216" text-anchor="middle">frost.jobs</text><text class="t-sub" x="276" y="236" text-anchor="middle">exchange</text>
+            <rect class="bx key" x="372" y="190" width="160" height="58" rx="8"/><text class="t-name" x="452" y="216" text-anchor="middle">frost.checks</text><text class="t-sub" x="452" y="236" text-anchor="middle">work queue</text>
+            <rect class="bx" x="372" y="76" width="160" height="58" rx="8"/><text class="t-name" x="452" y="102" text-anchor="middle">frost.checks.retry</text><text class="t-sub" x="452" y="122" text-anchor="middle">waits 5 s</text>
+            <rect class="bx" x="372" y="266" width="240" height="36" rx="8"/><text class="t-name" x="492" y="289" text-anchor="middle">frost.checks.dead</text>
+            <path class="wire" d="M146 219H214" marker-end="url(#ah)"/><text class="t-wire" x="152" y="211">publish</text>
+            <path class="wire" d="M336 219H370" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M372 105H276V188" marker-end="url(#ah)"/><text class="t-wire" x="282" y="98">after 5 s</text>
+
+            <rect class="bx key" x="680" y="190" width="170" height="58" rx="8"/><text class="t-name" x="765" y="216" text-anchor="middle">worker</text><text class="t-sub" x="765" y="236" text-anchor="middle">prefetch 1, ack after write</text>
+            <path class="wire" d="M532 219H678" marker-end="url(#ah)"/><text class="t-wire" x="560" y="211">deliver</text>
+            <path class="wire soft" d="M720 188V105H534" marker-end="url(#ah)"/><text class="t-wire" x="646" y="98">error, tries 1–2</text>
+            <path class="wire soft" d="M765 248V284H614" marker-end="url(#ah)"/><text class="t-wire" x="640" y="304">3rd failure or bad message</text>
+
+            <rect class="bx" x="196" y="326" width="654" height="28" rx="6"/><text class="t-sub" x="523" y="345" text-anchor="middle">Postgres frost_checks: queued → processing → completed or failed (api writes the first, worker the rest)</text>
+            <circle class="dot" r="4"><animateMotion dur="3.2s" repeatCount="indefinite" path="M146 219H214M336 219H370M532 219H678"/></circle>
+          </svg>
+        </div>
+        <figcaption>The API waits for the broker’s confirmation, not for the work. A failed publish becomes a 503 the page can show, never a job that silently vanished.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>A real broker, not an in-memory list</h3><p class="why">RabbitMQ runs in its own container, so a crashed or redeployed API or worker loses nothing that was already accepted.</p></li>
+        <li><span class="num">02</span><h3>Durable all the way down</h3><p class="why">Quorum queues and persistent messages survive a broker restart. The API answers 202 only after the broker confirms it has the message.</p></li>
+        <li><span class="num">03</span><h3>Acknowledge after the work</h3><p class="why">The worker takes one message at a time and acks it only once the result is saved. A worker that dies mid-job leaves the message to be delivered again.</p></li>
+        <li><span class="num">04</span><h3>Safe to run twice</h3><p class="why">A job can only be claimed while it is queued or processing, so a message delivered a second time after the job finished does nothing.</p></li>
+        <li><span class="num">05</span><h3>Retries with a pause</h3><p class="why">A temporary error gets two more tries, five seconds apart, through a delay queue. Requeueing on the spot would spin, and RabbitMQ 4 doesn’t count those requeues toward its delivery limit.</p></li>
+        <li><span class="num">06</span><h3>A place for failures</h3><p class="why">A job that fails three times, or a message nobody can read, ends up in a dead-letter queue for a person to look at.</p></li>
+        <li><span class="num">07</span><h3>Each part gets only its key</h3><p class="why">The API can only publish jobs. The worker can only read them and send retries. Only the admin user sees the management UI.</p></li>
+        <li><span class="num">08</span><h3>The gap I left open</h3><p class="why">Saving the row and publishing are two steps, not one transaction. A crash between them leaves a queued job nobody runs. An outbox table would close it; for now the page says the check is taking too long.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA: failure on purpose</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Non-blocking</td><td>202 before the work is done</td><td>202 in 68 ms</td></tr>
+              <tr><td>Burst</td><td>Queue buffers, then drains</td><td>Five checks, finished in order</td></tr>
+              <tr><td>Worker stopped</td><td>Jobs wait</td><td>Two jobs held, both finished on restart</td></tr>
+              <tr><td>Worker killed</td><td>Job delivered again, finished once</td><td>Completed on the second delivery</td></tr>
+              <tr><td>Duplicate</td><td>Nothing runs twice</td><td>Acked without rerunning</td></tr>
+              <tr><td>Failing job</td><td>Retried, then dead-lettered</td><td>Three tries, then in the dead-letter queue</td></tr>
+              <tr><td>Broker down</td><td>Clear error, nothing silent</td><td>503 with Retry-After; healthz says unavailable</td></tr>
+              <tr><td>Isolation</td><td>Other accounts get 404</td><td>404; 429 past 20 a minute</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>The worker’s 13 tests and the API’s 74 run against a real RabbitMQ, Postgres and MongoDB. <code>scripts/mq-qa.sh</code> stops and restarts the worker container in the full stack, and CI runs it on every pull request.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the queue design, the worker and the tests, and ran them against a real broker. The tests caught where a reasonable-looking draft was wrong: retries by requeueing never reached the dead-letter queue on RabbitMQ 4, because the broker doesn’t count requeues, and the production bundle crashed on start even though every test passed against the source.</p>
+        <p>The prompt, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-06.md">Week 06 AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">What it buys</h2>
+      <div class="prose">
+        <p>The page stays quick however slow the check gets, and a busy evening of checks queues up instead of tying up the API. The same pattern will carry the nightly forecast pull and the alerts that go out before a cold night.</p>
+        <p>It also gives the farm’s sensors somewhere to send readings later: the queue already takes the knocks of a worker that restarts or falls behind.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FirstFrost · AD371 Week 06</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
