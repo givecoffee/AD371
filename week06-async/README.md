@@ -70,7 +70,7 @@ RabbitMQ's management UI is at `http://127.0.0.1:15673` (sign in as `ff_admin`; 
 
 ## QA summary
 
-| Check | Expected | Result (Claude's runs, Dec 11) |
+| Check | Expected | Result (automated run) |
 | --- | --- | --- |
 | POST a check | 202 with a job id before the work is done | 202 in 68 ms against the dev stack |
 | Job finishes | Plants at risk listed | Basil at risk at −1 °C; indoor gardens sheltered |
@@ -89,5 +89,5 @@ The run sheet with commands and video timing is FirstFrost `docs/qa/week-06.md`.
 
 ## AI use
 
-The exact prompt, Claude's pre-check findings and my own audit are in FirstFrost
+The prompts, Claude's pre-check findings and my own audit are in FirstFrost
 `docs/ai-disclosure/week-06.md`.

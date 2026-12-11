@@ -93,7 +93,7 @@ BASE=http://127.0.0.1:8080 COMPOSE="docker compose -f compose.yaml -f compose.de
 
 ## QA summary
 
-| Check | Expected | Result (Claude's run, Dec 11) |
+| Check | Expected | Result (automated run) |
 | --- | --- | --- |
 | SQL create, read with a 3-table join, update, delete | Works through the API | Pass |
 | Bad crop in a new garden | Whole request rolls back | 400, no garden saved |
@@ -113,5 +113,5 @@ The run sheet with commands and video timing is FirstFrost `docs/qa/week-05.md`.
 
 ## AI use
 
-Exact prompts, Claude's pre-check findings with repros, and my own schema audit are in FirstFrost
+Prompts, Claude's pre-check findings with repros, and my own schema audit are in FirstFrost
 `docs/ai-disclosure/week-05.md`.

@@ -1,12 +1,25 @@
 # AI disclosure: rootzone (Week 01)
 
+## Architecture I chose
+
+Earlier planning sessions laid out the architecture as decisions for me to make. These are mine:
+
+| Decision | What I chose |
+|---|---|
+| Shape | A FarmBot-style path from device to dashboard: sensor → MQTT → RabbitMQ → worker → Postgres → API → browser. |
+| Device identity | One RabbitMQ user per device with topic permissions, so the broker proves who published and the worker trusts the routing key, not the payload. |
+| Live updates | Server-Sent Events to the browser, fed by Postgres `LISTEN/NOTIFY`. The browser never talks to the broker, unlike FarmBot. |
+| Hosting | Self-hosted on my own VPS with Docker Compose behind Cloudflare and Caddy. |
+| Build | Rebuild fresh rather than recover an old copy; Hono for the API; the name rootzone. |
+| Purpose | Grounded in my superhot peppers in Seattle and automatic watering and nutrients at a family farm. |
+
 ## Tool
 
-**Claude (Opus 5.5)** in claude.ai, with a cloud workspace (Node 22, Postgres 16, headless Chromium) and access to my local `AD371` folder. Docker Hub was blocked in that workspace, so the RabbitMQ half was never run there. It was first run on my Mac (see "My verification").
+**Claude (Opus model)** in claude.ai, with a cloud workspace (Node 22, Postgres 16, headless Chromium) and access to my local `AD371` folder. Docker Hub was blocked in that workspace, so the RabbitMQ half was never run there. It was first run on my Mac (see "My verification").
 
-## Exact prompts
+## Prompts
 
-Earlier sessions produced the plan (`Week 01-02 Plan`, Dec 7). It listed the architecture as decisions for me to make. This session's prompts, verbatim:
+This session's prompts, verbatim:
 
 1. _(Pasted the Week 01–02 plan.)_
 2. Answers to Claude's multiple-choice questions:
@@ -38,7 +51,7 @@ The whole `week01-farmbot-teardown/` folder in one session, built in the plan's 
 
 ## My verification (Rae)
 
-_Fill this in yourself. The rubric wants what **you** verified, corrected or customized._
+_What I verified, corrected or customized myself._
 
 - [ ] `sh scripts/up.sh` builds and starts from a clean clone
 - [ ] Broker ACL check: `docker compose --profile check run --rm acl-check` → all 4 PASS

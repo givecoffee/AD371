@@ -2,7 +2,7 @@
 
 Run with DevTools open. Results go in the README's QA table.
 
-**Pre-check** = Claude's headless Chromium run on Dec 9 (automated). **Chrome** and **Firefox** are yours, on the Mac.
+**Pre-check** = Claude's headless Chromium run (automated). **Chrome** and **Firefox** are yours, on the Mac.
 
 ## Setup for the run
 

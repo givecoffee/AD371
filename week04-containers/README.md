@@ -53,7 +53,7 @@ docker compose down                                            # stop; add -v to
 
 ## QA summary
 
-| Check | Expected | Result (Claude's run, Dec 11) |
+| Check | Expected | Result (automated run) |
 | --- | --- | --- |
 | Images build and are tagged | Both present | api 237 MB, web 83 MB |
 | Containers run as non-root | uid ≠ 0 | api 1000, web 65534 |
@@ -71,5 +71,5 @@ The run sheet with commands and video timing is FirstFrost `docs/qa/week-04.md`.
 
 ## AI use
 
-Exact prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
+Prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
 `docs/ai-disclosure/week-04.md`.

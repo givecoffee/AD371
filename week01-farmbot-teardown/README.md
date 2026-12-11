@@ -35,7 +35,7 @@ rootzone is the second problem. For the Week 01 teardown I studied how the [Farm
 
 ## Decisions and why
 
-The setting shaped these, not just the rubric.
+The setting shaped these.
 
 | Decision | Why it matters at a remote farm |
 |---|---|
@@ -114,7 +114,7 @@ Full run sheet: [`docs/QA.md`](docs/QA.md).
 
 ## AI disclosure
 
-[`docs/AI-DISCLOSURE.md`](docs/AI-DISCLOSURE.md): tool, exact prompts, what the AI produced, what its own checks caught, and what I verified, corrected or customized.
+[`docs/AI-DISCLOSURE.md`](docs/AI-DISCLOSURE.md): the architecture I chose, the tool, the prompts, what the AI produced, what its own checks caught, and what I verified, corrected or customized.
 
 ## Layout
 
