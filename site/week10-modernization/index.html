@@ -289,7 +289,7 @@
               <tr><td>Fault isolation</td><td>Stop the monolith: inventory stays up, legacy paths 502 cleanly</td><td>200 and a JSON 502 in about 3 ms</td></tr>
               <tr><td>Rollback</td><td>One command sends inventory back</td><td>Pass</td></tr>
               <tr><td>Dashboard</td><td>1920 × 1080 and phone, light and dark</td><td>No sideways scroll; the log becomes cards on a phone</td></tr>
-              <tr><td>Console</td><td>Clean, no CORS</td><td>No errors or warnings; the content policy allows only its own origin</td></tr>
+              <tr><td>Console</td><td>No unhandled errors, no CORS</td><td>None; with the monolith stopped, Chrome logs each 502 as a failed load, which the page handles. The content policy allows only its own origin</td></tr>
             </tbody>
           </table>
         </div>
