@@ -34,7 +34,7 @@ const counts = { stored: 0, duplicate: 0, rejected: 0, failed: 0 };
 // The queue is declared by the broker definitions; the worker only consumes.
 // Returning normally acks; throwing nacks with requeue (manual ack semantics).
 const consumer = rabbit.createConsumer(
-  { queue: "rootzone.readings", qos: { prefetchCount: 20 }, requeue: true },
+  { queue: "rootzone.readings", queueOptions: { passive: true }, qos: { prefetchCount: 20 }, requeue: true },
   async (msg) => {
     const body = Buffer.isBuffer(msg.body) ? msg.body : Buffer.from(String(msg.body ?? ""));
     try {
