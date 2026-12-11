@@ -1,0 +1,293 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FirstFrost’s gardens in two databases — AD371 Week 05</title>
+<meta name="description" content="FirstFrost stores gardens and plantings in PostgreSQL in third normal form and each planting’s journal as one MongoDB document: foreign keys, cascades, indexes, a schema validator and least-privilege users. AD371 Week 05.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 05 · Polyglot persistence</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Where a garden’s data lives</p>
+    <h1>FirstFrost</h1>
+    <p class="lede">Gardens in a relational database, each plant’s history in a document, and the reasons for both.</p>
+    <div class="actions">
+      <!-- LINKS: switch to main or a w05-polyglot tag once PR #46 merges. -->
+      <a class="btn primary" href="https://github.com/givecoffee/firstfrost/pull/46">View the pull request</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week05-polyglot/README.md">README &amp; QA checklist</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 05 build in review. Runs locally with Docker Compose; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Two kinds of data</h2>
+      <div class="prose">
+        <p>Until now FirstFrost only knew who you are. This week it learns what you grow: gardens, the plantings in them, and a running journal for each plant (watering, feeding, what you noticed, what you picked, and the nights it froze).</p>
+        <p>Those are two different shapes. Gardens, plantings and crops are related records that every later feature leans on, and a mistake there spreads. A journal is a growing list of entries that differ by kind and are always read together. So the first goes into PostgreSQL with foreign keys guarding it, and the second into MongoDB as one document per plant.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="model-h">
+    <div class="wrap grid">
+      <h2 id="model-h">The split</h2>
+      <figure>
+        <div class="stat">
+          <div><b>3</b><span>Tables in third normal form, every foreign key indexed.</span></div>
+          <div><b>1</b><span>Read for a plant’s whole history, entries embedded.</span></div>
+          <div><b>500</b><span>Entries per journal, enforced in the same atomic update.</span></div>
+        </div>
+        <div class="diagram" style="margin-top:28px">
+          <svg viewBox="0 0 868 340" role="img" aria-labelledby="m-title m-desc">
+            <title id="m-title">Which store holds what</title>
+            <desc id="m-desc">The API sits on the left and talks to two databases. PostgreSQL holds three tables: gardens, which cascade-delete their plantings; plantings, which reference crops with a restrict rule; and crops, which are read-only to the app. MongoDB holds a journals collection with one document per planting. The planting’s UUID is reused as the document’s id, so no mapping table is needed. Deleting a garden commits in PostgreSQL first and then removes its journals.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="bx key" x="16" y="118" width="150" height="64" rx="8"/><text class="t-name" x="91" y="146" text-anchor="middle">API</text><text class="t-sub" x="91" y="166" text-anchor="middle">owner-scoped routes</text>
+
+            <rect class="tier priv" x="222" y="12" width="300" height="276" rx="10"/>
+            <text class="t-tier" x="238" y="36">POSTGRESQL 18 · RELATIONS</text><text class="t-ip" x="238" y="54">user ff_app: rows only</text>
+            <rect class="bx" x="242" y="72" width="260" height="52" rx="8"/><text class="t-name" x="372" y="96" text-anchor="middle">gardens</text><text class="t-sub" x="372" y="114" text-anchor="middle">owner → users, cascade</text>
+            <rect class="bx key" x="242" y="140" width="260" height="52" rx="8"/><text class="t-name" x="372" y="164" text-anchor="middle">plantings</text><text class="t-sub" x="372" y="182" text-anchor="middle">garden cascade · crop restrict</text>
+            <rect class="bx" x="242" y="208" width="260" height="52" rx="8"/><text class="t-name" x="372" y="232" text-anchor="middle">crops</text><text class="t-sub" x="372" y="250" text-anchor="middle">frost limits, stored once</text>
+            <path class="wire" d="M372 124V138" marker-end="url(#ah)"/>
+            <path class="wire" d="M372 206V194" marker-end="url(#ah)"/>
+
+            <rect class="tier priv" x="562" y="12" width="290" height="276" rx="10"/>
+            <text class="t-tier" x="578" y="36">MONGODB 8.3 · DOCUMENTS</text><text class="t-ip" x="578" y="54">user ff_app: journals only</text>
+            <rect class="bx key" x="582" y="72" width="250" height="188" rx="8"/>
+            <text class="t-name" x="598" y="98">journal</text>
+            <text class="t-wire" x="598" y="120">_id: planting id</text>
+            <text class="t-wire" x="598" y="140">garden, crop, label (copies)</text>
+            <text class="t-wire" x="598" y="164">entries: [</text>
+            <text class="t-wire" x="614" y="182">water · liters</text>
+            <text class="t-wire" x="614" y="198">harvest · grams</text>
+            <text class="t-wire" x="614" y="214">frost · low, covered</text>
+            <text class="t-wire" x="598" y="232">]  entryCount &lt; 500</text>
+
+            <path class="wire" d="M166 140H240" marker-end="url(#ah)"/><text class="t-wire" x="176" y="132">SQL</text>
+            <path class="wire" d="M91 182V306Q91 316 101 316H697Q707 316 707 306V262" marker-end="url(#ah)"/><text class="t-wire" x="300" y="332">MongoDB driver: find, $push, $pull</text>
+            <path class="wire soft" d="M502 166H580" marker-end="url(#ah)"/><text class="t-wire" x="510" y="158">same id</text>
+          </svg>
+        </div>
+        <figcaption>Postgres is the source of truth. A journal can only be started for a planting the caller owns, and deleting a garden commits there first, then clears its journals.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>Relations where integrity matters</h3><p class="why">Foreign keys make an orphan planting impossible, and a crop that’s in use can’t be deleted out from under it.</p></li>
+        <li><span class="num">02</span><h3>A document where the shape varies</h3><p class="why">A harvest has grams, a frost night has a low. One table would be five mostly empty columns; a document keeps each entry’s own fields.</p></li>
+        <li><span class="num">03</span><h3>Embed, don’t reference</h3><p class="why">Entries belong to one plant and are read with it, so the whole history is one read and adding to it is one atomic write.</p></li>
+        <li><span class="num">04</span><h3>A cap you can’t race past</h3><p class="why">The count rises in the same update that adds the entry, and that update only matches below 500, so two quick taps can’t overshoot.</p></li>
+        <li><span class="num">05</span><h3>Copies kept current</h3><p class="why">The garden and crop names are copied into the journal for fast lists, and renaming a garden updates every copy.</p></li>
+        <li><span class="num">06</span><h3>The database checks too</h3><p class="why">CHECK constraints in Postgres and a schema validator in MongoDB refuse what the API would refuse, even if the API has a bug.</p></li>
+        <li><span class="num">07</span><h3>The least access that works</h3><p class="why">The app can read and write rows and journal documents. It can’t change a table, edit crops, or drop the collection.</p></li>
+        <li><span class="num">08</span><h3>No distributed transaction</h3><p class="why">If MongoDB is down mid-delete, a journal can outlive its planting, unreachable and easy to sweep up. The reverse, a planting whose history vanished, would be worse.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA: both stores</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>SQL CRUD</td><td>Works through the API</td><td>Create, three-table join, update, delete</td></tr>
+              <tr><td>Rollback</td><td>Bad crop saves nothing</td><td>400, no garden saved</td></tr>
+              <tr><td>Foreign keys</td><td>Orphans refused, delete cascades</td><td>Both refused; 0 plantings left</td></tr>
+              <tr><td>NoSQL CRUD</td><td>Works through the API</td><td>Five entry kinds, edit, delete</td></tr>
+              <tr><td>Validator</td><td>Bad shapes refused</td><td>Code 121</td></tr>
+              <tr><td>Injection</td><td>Stored as text or refused</td><td>SQL text stored; operator objects 400</td></tr>
+              <tr><td>Isolation</td><td>Other accounts get 404</td><td>404 on all 11 routes</td></tr>
+              <tr><td>Index</td><td>List query uses one</td><td>IXSCAN on owner_recent</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>One script, <code>scripts/data-qa.sh</code>, runs 36 checks and prints what each database stored. CI runs it against the full container stack on every pull request, alongside 63 API tests against real PostgreSQL and MongoDB.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the schema, the document model and the routes, and tested them against real databases. The tests caught where a first draft looked right and wasn’t: a partial update that quietly wiped fields it wasn’t given, an empty edit that erased a note, and an auth rule that turned every unknown address into “log in first”.</p>
+        <p>The prompts, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-05.md">Week 05 AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">What it buys</h2>
+      <div class="prose">
+        <p>Frost alerts, coming next, need to ask “which of my plantings can’t take −2 °C?”. That’s a join over clean relational data, and the schema now makes the answer trustworthy.</p>
+        <p>The journal can grow new kinds of entries, like a pH reading from the farm’s reservoirs, without a migration, while the validator still says exactly what each kind may hold.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FirstFrost · AD371 Week 05</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>

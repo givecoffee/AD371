@@ -6,3 +6,6 @@ Coursework for AD371 at North Seattle College. Most weeks build on **[FirstFrost
 |---|---|---|
 | 01 | Architectural Analysis, AI-Assisted Prototyping & QA | [`week01-farmbot-teardown/`](week01-farmbot-teardown/): **rootzone**, a FarmBot-style device → broker → worker → database → live dashboard pipeline for the farm's reservoirs |
 | 02 | Authentication & RBAC with AI Co-Piloting | `firstfrost` repo, tag `w02-auth` |
+| 03 | Multi-Subnet Network & Load Balancer | [`week03-network-lb/`](week03-network-lb/): `firstfrost` repo, tag `w03-network` |
+| 04 | Containerization & Orchestration | [`week04-containers/`](week04-containers/): `firstfrost` repo, tag `w04-containers` |
+| 05 | Polyglot Persistence (SQL + NoSQL) | [`week05-polyglot/`](week05-polyglot/): `firstfrost` PR #46 |
