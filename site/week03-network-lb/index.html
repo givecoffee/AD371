@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FirstFrost behind a load balancer — AD371 Week 03</title>
+<meta name="description" content="FirstFrost split into public, private and data networks, with a Caddy load balancer as the only way in, two API replicas, failover and isolation tests. AD371 Week 03.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 03 · Multi-subnet network &amp; load balancer</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">One door for the frost-alert app</p>
+    <h1>FirstFrost</h1>
+    <p class="lede">Two copies of the API that nobody can reach directly, and one load balancer that decides who answers.</p>
+    <div class="actions">
+      <!-- LINKS: switch to main or the w03-network tag once PR #41 merges. -->
+      <a class="btn primary" href="https://github.com/givecoffee/firstfrost/pull/41">View the pull request</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week03-network-lb/README.md">README &amp; QA checklist</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 03 build in review. Runs locally with Docker Compose; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why split it up</h2>
+      <div class="prose">
+        <p>After Week 02, FirstFrost was one API container. If it restarted, the app was down, and it shared a network with whatever else published a port on the server.</p>
+        <p>Frost alerts go out on cold nights, which is exactly when a single process falling over costs the most. Week 03 puts a load balancer in front, runs two replicas behind it, and moves those replicas onto networks that have no way in and no way out except through that one door.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="topo-h">
+    <div class="wrap grid">
+      <h2 id="topo-h">Topology</h2>
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 868 330" role="img" aria-labelledby="topo-title topo-desc">
+            <title id="topo-title">FirstFrost network tiers</title>
+            <desc id="topo-desc">Three networks. The public edge network, 172.31.10.0/24, holds only the Caddy load balancer, which publishes 127.0.0.1:8081 for the host. The internal app network, 172.31.20.0/24, holds the load balancer and two API replicas with no published ports. The internal data network, 172.31.30.0/24, holds the API replicas, the migration job and Postgres.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="tier" x="200" y="12" width="660" height="92" rx="10"/>
+            <text class="t-tier" x="216" y="34">EDGE · PUBLIC</text><text class="t-ip" x="216" y="52">172.31.10.0/24</text>
+            <rect class="tier priv" x="200" y="120" width="660" height="92" rx="10"/>
+            <text class="t-tier" x="216" y="142">APP · INTERNAL</text><text class="t-ip" x="216" y="160">172.31.20.0/24</text>
+            <rect class="tier priv" x="200" y="228" width="660" height="92" rx="10"/>
+            <text class="t-tier" x="216" y="250">DATA · INTERNAL</text><text class="t-ip" x="216" y="268">172.31.30.0/24</text>
+
+            <rect class="bx" x="8" y="26" width="160" height="64" rx="8"/><text class="t-name" x="88" y="54" text-anchor="middle">Host Caddy</text><text class="t-sub" x="88" y="72" text-anchor="middle">Cloudflare Tunnel</text>
+            <rect class="bx key" x="380" y="26" width="168" height="160" rx="8"/><text class="t-name" x="464" y="56" text-anchor="middle">lb · Caddy</text><text class="t-sub" x="464" y="74" text-anchor="middle">round-robin, retries</text><text class="t-sub" x="464" y="170" text-anchor="middle">only service on both</text>
+            <rect class="bx" x="600" y="134" width="116" height="64" rx="8"/><text class="t-name" x="658" y="162" text-anchor="middle">api 1</text><text class="t-sub" x="658" y="180" text-anchor="middle">no ports</text>
+            <rect class="bx" x="736" y="134" width="116" height="64" rx="8"/><text class="t-name" x="794" y="162" text-anchor="middle">api 2</text><text class="t-sub" x="794" y="180" text-anchor="middle">no ports</text>
+            <rect class="bx" x="736" y="242" width="116" height="64" rx="8"/><text class="t-name" x="794" y="270" text-anchor="middle">Postgres 18</text><text class="t-sub" x="794" y="288" text-anchor="middle">no ports</text>
+            <rect class="bx" x="600" y="242" width="116" height="64" rx="8"/><text class="t-name" x="658" y="270" text-anchor="middle">migrate</text><text class="t-sub" x="658" y="288" text-anchor="middle">owns schema</text>
+
+            <path class="wire" d="M168 58H378" marker-end="url(#ah)"/><text class="t-wire" x="236" y="84">127.0.0.1:8081</text>
+            <path class="wire" d="M548 150H598" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M548 96C700 96 794 96 794 132" marker-end="url(#ah)"/><text class="t-wire" x="604" y="84">found by Docker DNS name: api</text>
+            <path class="wire" d="M658 198V220C658 230 760 228 790 240" marker-end="url(#ah)"/>
+            <path class="wire" d="M794 198V240" marker-end="url(#ah)"/>
+            <path class="wire" d="M716 274H734" marker-end="url(#ah)"/>
+          </svg>
+        </div>
+        <figcaption>Dashed tiers are internal: no route to the internet, and no address for the host either. The load balancer finds replicas by name, so adding a third needs no config change.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>Three tiers, not two</h3><p class="why">Public, app and data. The load balancer can reach the API but not the database, so a compromised proxy still can't touch the data.</p></li>
+        <li><span class="num">02</span><h3>Caddy as the load balancer</h3><p class="why">The host already runs Caddy, so the project keeps one proxy language. It re-reads Docker's DNS every two seconds.</p></li>
+        <li><span class="num">03</span><h3>Round-robin, no sticky sessions</h3><p class="why">Sessions live in Postgres, so any replica can serve any request. Even spread is all this needs.</p></li>
+        <li><span class="num">04</span><h3>Retry around a dead replica</h3><p class="why">A one-second dial timeout and two retries inside five seconds. Only requests that never reached a replica are retried, so a POST never runs twice.</p></li>
+        <li><span class="num">05</span><h3>Isolated, not just internal</h3><p class="why">Internal networks block the internet, but the server itself could still reach a replica by IP. Isolated gateway mode removes that too.</p></li>
+        <li><span class="num">06</span><h3>The proxy names the client</h3><p class="why">Behind a load balancer every request looks like it came from the proxy. Caddy overwrites the forwarded address so rate limits still apply per visitor.</p></li>
+        <li><span class="num">07</span><h3>A hardened proxy</h3><p class="why">Runs as nobody on a read-only filesystem with one capability, which its binary needs to start at all.</p></li>
+        <li><span class="num">08</span><h3>Every answer is signed</h3><p class="why">An <code>X-Instance</code> header on each response says which replica answered, so distribution and failover can be seen, not assumed.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA: distribution, failover, isolation</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>12 requests</td><td>Replicas alternate</td><td>6 and 6, never the same twice in a row</td></tr>
+              <tr><td>Stop a replica mid-load</td><td>No 502</td><td>40 of 40 answered 200</td></tr>
+              <tr><td>Kill a replica mid-load</td><td>No 502</td><td>60 of 60 answered 200</td></tr>
+              <tr><td>Restart it</td><td>Back in rotation</td><td>Rejoined within seconds</td></tr>
+              <tr><td>Host to replica port</td><td>Fails</td><td>Refused on every address</td></tr>
+              <tr><td>Public network to replica</td><td>Fails</td><td>The name doesn't resolve</td></tr>
+              <tr><td>Health</td><td>200</td><td>Load balancer and API both 200</td></tr>
+              <tr><td>Scale to three</td><td>Found without config</td><td>3, 3 and 3</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>One script, <code>scripts/lb-qa.sh</code>, runs the first five checks against a live stack and prints a pass or fail for each.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the topology and tested it. The audit looked where generated network configs tend to be wrong: whether "private" really means unreachable, what a proxy does to the client address, and what a hardened container needs to start at all.</p>
+        <p>The prompts, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-03.md">Week 03 AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">What it buys</h2>
+      <div class="prose">
+        <p>As a performance tool, the load balancer turns one process into a pool that can grow without a config change and lose a member without anyone noticing.</p>
+        <p>As a security perimeter, it is the only thing with a foot in both worlds. Everything behind it has no published port, no route out, and no address the server can dial.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FirstFrost · AD371 Week 03</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
