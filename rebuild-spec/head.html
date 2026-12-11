@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rebuild spec · FirstFrost and rootzone</title>
+<meta name="description" content="Step-by-step specification for rebuilding each stage of FirstFrost and rootzone from my design documents.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root { --paper:#f4f1ea; --ink:#1b1f1c; --ink-2:#4a524d; --rule:#cfc8b8; --signal:#b5651d;
+    --serif:"Iowan Old Style","Charter","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Menlo,Consolas,monospace; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#121513; --ink:#e9e4d8; --ink-2:#a9b0aa; --rule:#333b36; --signal:#e0a05e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); }
+  main { max-width: 760px; margin: 0 auto; padding: 88px 24px 64px; }
+  .eyebrow { font:13px/1.4 var(--mono); color:var(--ink-2); letter-spacing:.08em; text-transform:uppercase; margin:0 0 16px; }
+  h1 { font:400 clamp(36px,6vw,60px)/1.05 var(--serif); letter-spacing:-.02em; margin:0 0 32px; }
+  h2 { font:400 30px/1.2 var(--serif); margin:0 0 16px; padding-top:8px; scroll-margin-top:24px; }
+  hr { border:0; border-top:1px solid var(--rule); margin:56px 0 40px; }
+  p, ul, ol { margin:0 0 16px; }
+  li { margin:0 0 8px; }
+  ol { padding-left:28px; }
+  li::marker { font:13px var(--mono); color:var(--ink-2); }
+  strong { font-weight:600; }
+  code { font:14px/1.4 var(--mono); background:color-mix(in srgb, var(--rule) 35%, transparent); padding:1px 4px; border-radius:3px; overflow-wrap:anywhere; }
+  a { color:inherit; text-decoration-color:var(--signal); text-underline-offset:3px; }
+  a:hover { color:var(--signal); }
+  a:focus-visible { outline:2px solid var(--signal); outline-offset:4px; border-radius:3px; }
+  nav.toc { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:16px 0; margin:0 0 40px; font:14px/1.9 var(--mono); }
+  nav.toc a { margin-right:14px; white-space:nowrap; }
+  footer { margin-top:56px; font:13px var(--mono); color:var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AD371 · Rebuild spec</p>

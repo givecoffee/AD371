@@ -161,15 +161,15 @@ The checks above were run in Claude's workspace. The video shows them again in a
 
 ### How it was built
 
-Claude (Anthropic, Opus model) did the implementation in Claude Code: it read the Week 09 brief from my AD371 project files, chose the calculator's stack, pulled every unit price from the AWS Price List files, wrote the model, tests, calculator page and this README on branch `feat/76-finops-calculator`, ran the tests and the browser checks in its workspace, and opened the pull request. My own review is below.
+My FirstFrost documents set the principles this calculator follows: cost is one of my ranked quality attributes (FirstFrost decision log, which also names AWS as the reference architecture beside my self-hosted VPS), and my Design Decisions rule out floating-point numbers for measured values. They don't describe this workload. The workload is the course's sample 50,000-user AWS profile, which was the requirement this week met. Claude (Anthropic, Opus model) did the implementation in Claude Code on branch `feat/76-finops-calculator`, pulled every unit price from the AWS Price List files, ran the tests and the browser checks in its workspace, and opened the pull request.
+
+Because my documents don't cover the calculator itself, nearly every call in the [Decision log](#decision-log) below is Claude's: it proposed them and I reviewed and kept them. That covers the static TypeScript page, us-east-1, prices from the Price List files with their versions, whole cents for money (in line with my no-floats rule), 1-year no-upfront commitments only, no Spot or single-AZ database, and building in CI. To rebuild this calculator from my documents and these choices, see my [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-09). My own review is below.
 
 ### Prompts
 
 Quoted verbatim. Status questions and scheduling messages are left out, and `…` marks what was cut from a message.
 
 > … continue with the /ad371 repo for assignments and /firstfrost for polished portfolio piece of implemented material from the class. Tech interview preps align with the weekly assignments. Keep branches open to link in development updates. Create and compete issues, update milestones, pull requests, and update GitHub pages as needed. Use context from our ad371 project chats and files. …
-
-> Make the decisions for me with all context in mind …
 
 <!-- Add any later prompts here, verbatim, including ones you give an AI to check prices. -->
 

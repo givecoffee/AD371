@@ -2,16 +2,22 @@
 
 ## Architecture I chose
 
-Earlier planning sessions laid out the architecture as decisions for me to make. These are mine:
+The design source for rootzone is my FirstFrost documents: the rootzone project context (the device pipeline and the reasons for it) and the FirstFrost decision log (hosting and hardening). The Week 01 FarmBot teardown was the course requirement this met. These decisions are mine:
 
-| Decision | What I chose |
-|---|---|
-| Shape | A FarmBot-style path from device to dashboard: sensor → MQTT → RabbitMQ → worker → Postgres → API → browser. |
-| Device identity | One RabbitMQ user per device with topic permissions, so the broker proves who published and the worker trusts the routing key, not the payload. |
-| Live updates | Server-Sent Events to the browser, fed by Postgres `LISTEN/NOTIFY`. The browser never talks to the broker, unlike FarmBot. |
-| Hosting | Self-hosted on my own VPS with Docker Compose behind Cloudflare and Caddy. |
-| Build | Rebuild fresh rather than recover an old copy; Hono for the API; the name rootzone. |
-| Purpose | Grounded in my superhot peppers in Seattle and automatic watering and nutrients at a family farm. |
+| Decision | What I chose | Source |
+|---|---|---|
+| Shape | A FarmBot-style path from device to dashboard: sensor → MQTT → RabbitMQ → worker → Postgres → API → browser. | rootzone project context |
+| Device identity | One RabbitMQ user per device with topic permissions, so the broker proves who published and the worker trusts the routing key, not the payload. | rootzone project context |
+| Bad data | Reject malformed readings but keep them, store each reading once with manual acks, and show when a sensor goes quiet. | rootzone project context |
+| Live updates | Server-Sent Events to the browser with a heartbeat. The browser never talks to the broker, unlike FarmBot. | rootzone project context |
+| Scope | Read-only for now; actuation (pumps, dosing) deferred until access control and queued jobs exist. | rootzone project context |
+| Hosting | Self-hosted on my own VPS with Docker Compose behind Cloudflare and Caddy; non-root, read-only containers with Docker secrets. | FirstFrost decision log |
+| Build | Rebuild fresh rather than recover an old copy; Hono for the API; the name rootzone. | My answers below |
+| Purpose | Grounded in my superhot peppers in Seattle and automatic watering and nutrients at a family farm. | My prompt below |
+
+Claude proposed these and I reviewed and kept them: a quorum queue that dead-letters after 5 failed deliveries, Postgres `LISTEN/NOTIFY` to feed the stream, the 30-second stale threshold and 15-second heartbeat, shared zod schemas for worker, API and form, separate `ingest` and `data` networks, the exact per-service database grants, and a vanilla TypeScript dashboard with hand-built sparklines.
+
+To rebuild rootzone from my documents, see my [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-01).
 
 ## Tool
 

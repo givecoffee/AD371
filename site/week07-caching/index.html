@@ -264,9 +264,10 @@
       <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
         <!-- Keep this true: update after the audit findings are verified. -->
-        <p>The architecture and stack are mine: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#architecture-i-designed">the decisions I made</a>.</p>
+        <p>The architecture and stack are mine, set in my FirstFrost design documents before this build: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the cache, the proxy, the autoscaler and the tests, and ran them against a real Valkey. The checks caught where the familiar version was wrong for this setup: the Redis client’s usual expiry option is deprecated in the current release, Docker mounts a secret under its own name rather than the file’s, and the proxy’s stock start-up script needs root that the hardened container doesn’t have.</p>
         <p>The findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-07.md">Week 07 AI disclosure</a>.</p>
+        <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-07">rebuild spec</a>.</p>
       </div>
     </div>
   </section>
