@@ -266,9 +266,9 @@
       <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
         <!-- Keep this true: update after the audit findings are verified. -->
-        <p>The architecture and stack are mine, set in my FirstFrost design documents before this build: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
+        <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the schema, the document model and the routes, and tested them against real databases. The tests caught where a first draft looked right and wasn’t: a partial update that quietly wiped fields it wasn’t given, an empty edit that erased a note, and an auth rule that turned every unknown address into “log in first”.</p>
-        <p>The findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-05.md">Week 05 AI disclosure</a>.</p>
+        <p>What Claude proposed, the findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/gardens-and-journals.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-4">Prompt 4</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-05">rebuild spec</a>.</p>
       </div>
     </div>

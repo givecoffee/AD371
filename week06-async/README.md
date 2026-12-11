@@ -85,9 +85,8 @@ RabbitMQ's management UI is at `http://127.0.0.1:15673` (sign in as `ff_admin`; 
 | Other accounts, rate limit | 404; 429 after 20 a minute | Pass |
 | Management UI and DevTools | Depth, consumers, 202 then polling, clean console | To check on the recorded run |
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-06.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/frost-check-queue.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/frost-check-queue.md).
 
 ## AI use
 
-The prompts, Claude's pre-check findings and my own audit are in FirstFrost
-`docs/ai-disclosure/week-06.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/frost-check-queue.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/frost-check-queue.md). To rebuild it, see [Prompt 5](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-5) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-06).

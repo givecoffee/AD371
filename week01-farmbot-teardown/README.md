@@ -114,7 +114,7 @@ Full run sheet: [`docs/QA.md`](docs/QA.md).
 
 ## AI disclosure
 
-[`docs/AI-DISCLOSURE.md`](docs/AI-DISCLOSURE.md): the architecture I chose, the tool, the prompts, what the AI produced, what its own checks caught, and what I verified, corrected or customized.
+[`docs/AI-DISCLOSURE.md`](docs/AI-DISCLOSURE.md): the architecture I chose, the tool, how I worked with it, what the AI produced, what its own checks caught, and what I verified, corrected or customized.
 
 ## Layout
 

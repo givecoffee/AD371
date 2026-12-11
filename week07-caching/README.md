@@ -104,9 +104,8 @@ sh scripts/scale-qa.sh                                         # spike, scale ou
 
 The first spike passed k6's 1% threshold and still had 688 failed requests. They were real: six API replicas each opened up to 10 database connections, and the role allowed 20, so Postgres refused the rest. Each replica now holds at most 4, the role allows 60 (enough for a rolling update at the maximum), and the spike check fails on any error. Throughput doubled with the fix, from 826 to 1,634 requests a second.
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-07.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/forecast-cache-and-autoscaling.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/forecast-cache-and-autoscaling.md).
 
 ## AI use
 
-The prompts, Claude's pre-check findings and my own audit are in FirstFrost
-`docs/ai-disclosure/week-07.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/forecast-cache-and-autoscaling.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/forecast-cache-and-autoscaling.md). To rebuild it, see [Prompt 6](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-6) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-07).

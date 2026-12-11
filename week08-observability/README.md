@@ -106,9 +106,8 @@ sh scripts/obs-qa.sh                            # every check below, against the
 | Reachability | Grafana can't reach the API; Prometheus can't reach Postgres | Pass (`obs-qa.sh` 6a–6c) |
 | DevTools and dashboard | 200s and 500s; panels spike without errors | To check on the recorded run |
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-08.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/logs-metrics-and-alerts.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/logs-metrics-and-alerts.md).
 
 ## AI use
 
-The prompts, Claude's pre-check findings and my own audit are in FirstFrost
-`docs/ai-disclosure/week-08.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/logs-metrics-and-alerts.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md). To rebuild it, see [Prompt 7](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-7) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-08).

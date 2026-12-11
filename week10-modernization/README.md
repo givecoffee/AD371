@@ -154,21 +154,13 @@ Run against the full stack with `scripts/strangler-qa.sh`, locally and in CI, pl
 
 25 unit tests cover the monolith's handler, the inventory API and the sync rules. CI runs them with the format and type checks, then builds the images and runs the QA script against the real stack.
 
-## AI disclosure and prompt appendix
+## AI disclosure
 
 ### How it was built
 
-The design source for the stack and security is my FirstFrost documents: ADR-007 (Node 26 and TypeScript, Hono, PostgreSQL 18, Caddy, Docker Compose) and the hardening layers in my FirstFrost decision log (internal data networks, only the gateway published, non-root read-only containers with all capabilities dropped, a least-privilege database role for each service). The course requirement this week met was a strangler fig migration of a monolith. Claude (Anthropic, Opus model) did the implementation in Claude Code on branch `feat/88-strangler-fig-prototype`, ran the stack and the checks in its workspace, and opened the pull request.
+The design source for the stack and security is my FirstFrost documents: ADR-007 (Node 26 and TypeScript, Hono, PostgreSQL 18, Caddy, Docker Compose) and the hardening layers in my FirstFrost decision log (internal data networks, only the gateway published, non-root read-only containers with all capabilities dropped, a least-privilege database role for each service). The course requirement this week met was a strangler fig migration of a monolith. Claude (Anthropic, Opus model) did the implementation in Claude Code on branch `feat/88-strangler-fig-prototype`, ran the stack and the checks in its workspace, and opened the pull request. I review what it produces.
 
 Claude proposed these and I reviewed and kept them: the farm-stand shop as the monolith and inventory as the first domain to move, the transactional outbox, polling the outbox instead of Kafka, counting backorders, Caddy's graceful reload as the cutover, one image for the three Node services, and the rest of the [Decision log](#decision-log) below. The farm-stand domain departs from my decision log, which planned to use my earlier FirstFrost prototypes as the legacy system. To rebuild this migration from my documents and these choices, see my [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-10). My own review is below.
-
-### Prompts
-
-Quoted verbatim. Status questions and scheduling messages are left out, and `…` marks what was cut from a message.
-
-> … continue with the /ad371 repo for assignments and /firstfrost for polished portfolio piece of implemented material from the class. Tech interview preps align with the weekly assignments. Keep branches open to link in development updates. Create and compete issues, update milestones, pull requests, and update GitHub pages as needed. Use context from our ad371 project chats and files. …
-
-<!-- Add any later prompts here, verbatim, including the one you use for the AI strategy audit. -->
 
 ### What the AI got right, and what I had to correct
 

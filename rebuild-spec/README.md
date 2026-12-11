@@ -4,7 +4,7 @@ title: "FirstFrost and rootzone: rebuild spec"
 
 # FirstFrost and rootzone: rebuild spec
 
-This is my specification for rebuilding each stage of FirstFrost and rootzone from scratch. It is not a record of the prompts I sent; those are in each week's AI disclosure. It is written so that a developer, or a coding agent, can follow it step by step and end up with the same system.
+This is my specification for rebuilding each stage of FirstFrost and rootzone from scratch. It is not a record of how the current build was made. It is written so that a developer, or a coding agent, can follow it step by step and end up with the same system.
 
 The design comes from my FirstFrost documents. Each step names where it comes from:
 
@@ -20,6 +20,8 @@ My documents:
 - **Decision log**: no hosted backend, a VPS behind Cloudflare, a modular monolith plus a worker, local-first sync, and the hardening layers (Cloudflare, host firewall, `edge`/`app`/`data` networks with `data` internal, non-root read-only containers with all capabilities dropped and no new privileges, memory limits, Docker secrets, pinned images, no published ports).
 - **Stack (ADR-007)**: TypeScript 6 strict on Node 26, pnpm workspaces, React 19 and Vite 8, Hono 4 with a typed client, zod at every boundary, Postgres 18 with Kysely and hand-written SQL migrations, my own Argon2id sessions, RabbitMQ and a worker, Valkey as the cache, Cloudflare Tunnel to Caddy to API replicas, pino, prom-client, Prometheus, Grafana and Alertmanager with correlation IDs, Vitest, Playwright and k6, GitHub Actions pinned to SHAs with gitleaks.
 - **rootzone project context**: the device pipeline and the reasons for it.
+
+For the FirstFrost stages there are also standalone [rebuild prompts](../rebuild-prompts/), one per feature, written from the same documents; the source is FirstFrost [`docs/REBUILD-PROMPTS.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/REBUILD-PROMPTS.md).
 
 Where ADR-007 replaced something in ARCHITECTURE v2.0 (Fastify and SQLite became Hono and Postgres), follow ADR-007.
 
@@ -58,6 +60,8 @@ Rules for every stage:
 
 ---
 
+<a id="accounts-and-roles"></a>
+
 ## Week 02 · FirstFrost: authentication and roles {#week-02}
 
 **Requirement this met:** authentication with role-based access.
@@ -80,6 +84,8 @@ Rules for every stage:
 
 ---
 
+<a id="network-and-load-balancer"></a>
+
 ## Week 03 · FirstFrost: network tiers and a load balancer {#week-03}
 
 **Requirement this met:** a multi-subnet network with a load balancer.
@@ -97,6 +103,8 @@ Rules for every stage:
 **Done when:** a QA script shows Postgres and the replicas are unreachable from the host and from the edge; scaling to 3 replicas needs no config change; and 40 of 40 requests answer 200 while one replica is stopped or killed.
 
 ---
+
+<a id="production-images"></a>
 
 ## Week 04 · FirstFrost: production images and Compose {#week-04}
 
@@ -116,6 +124,8 @@ Rules for every stage:
 
 ---
 
+<a id="gardens-and-journals"></a>
+
 ## Week 05 · FirstFrost: relational and document data {#week-05}
 
 **Requirement this met:** polyglot persistence: a relational store and a NoSQL store, each used for what it does best.
@@ -129,12 +139,14 @@ My backend brief models the garden as spaces → plants → logs, with tasks. Th
 5. `ff_app` can only read `crops`. Every query is scoped to the signed-in owner, and another owner's record answers 404, not 403. Creating a garden with its first plantings is one transaction. **[mine: least privilege, Design Decisions for data ownership; kept: ADR-011 for 404 and the transaction]**
 6. MongoDB as the document store, for each planting's journal: one document per planting with its entries embedded (watering, feeding, observations, harvests, frost nights), each kind with only its own fields. The document's `_id` is the planting's UUID. **[kept: ADR-011]**
 7. Cap a journal at 500 entries, checked in the same atomic update that pushes the entry (409 past it). Copy the garden and crop names in, and update them when a garden is renamed. **[kept: ADR-011]**
-8. Journals are append-only from the API: entries are added, not edited. **[mine: backend brief, Design Decisions for append-only logs]**
+8. My backend brief makes logs append-only. **[mine: backend brief, Design Decisions for append-only logs]** The build departs from this: the owner can edit an entry's note and delete an entry (`PATCH` and `DELETE` on `/api/plantings/:id/journal/entries/:entryId`). For the append-only version, leave those two routes out.
 9. MongoDB users: `ff_app` gets a custom role with only `find`, `insert`, `update` and `remove` on `journals` (not `readWrite`, which could drop it); `ff_migrator` creates the collection, validator and indexes. **[mine: least privilege; kept: ADR-011 for the exact roles]**
 
 **Done when:** a data QA script against real Postgres and MongoDB shows each delete rule working, CHECKs refusing bad rows, cross-owner access returning 404, and the journal cap enforced atomically.
 
 ---
+
+<a id="frost-check-queue"></a>
 
 ## Week 06 · FirstFrost: queued frost checks {#week-06}
 
@@ -142,18 +154,20 @@ My backend brief models the garden as spaces → plants → logs, with tasks. Th
 **Goal:** a frost check for a garden runs in a worker, apart from the request, and never disappears. **[mine: ADR-007]**
 
 1. RabbitMQ 4 and a worker service, with manual ACK, NACK and a dead-letter queue. **[mine: ADR-007]**
-2. Migration `0004`: a `frost_checks` job table in Postgres (status `queued`, `processing`, `done` or `failed`, attempts, result). **[kept: ADR-012]**
+2. Migration `0004`: a `frost_checks` job table in Postgres (status `queued`, `processing`, `completed` or `failed`, attempts, result). **[kept: ADR-012]**
 3. `POST /api/gardens/:id/frost-checks { "lowC": -2 }`: validate the low (−60 to 20 °C) and the owner, insert the job as `queued`, publish `{ "v": 1, "jobId": "…" }` on a confirm channel as persistent and mandatory, wait up to 5 seconds for the broker's confirm, and answer 202 with a `Location` header. If the broker refuses, mark the job `failed` and answer 503 with `Retry-After: 30`. **[kept: ADR-012]**
 4. `GET /api/frost-checks/:id` to poll, owner-scoped; `GET /api/gardens/:id/frost-checks` for the last five. The message carries only the job id; the worker reads fresh data from Postgres. **[kept: ADR-012]**
 5. Topology declared in the broker's own definitions file, loaded at boot: `frost.checks` as a quorum queue with `x-max-length 10000` and `reject-publish`, a delayed retry queue, and a dead-letter queue. The apps declare nothing. **[mine: ADR-007 for the DLQ; kept: ADR-012 for the rest]**
 6. Broker users: `ff_api` can only write to the jobs exchange; `ff_worker` can read `frost.checks` and write to the retry exchange; `ff_admin` for the management UI. No `guest`. **[mine: least privilege; kept: ADR-012 for the exact permissions]**
-7. The worker: prefetch 1; claim the job with `UPDATE … WHERE status IN ('queued','processing')` so a duplicate is skipped; ACK only after the result is saved; send failures to the retry queue, and to the dead-letter queue after 4 deliveries; exit on a lost connection and let Docker restart it; on `SIGTERM`, finish the job in hand within 12 seconds. **[kept: ADR-012]**
+7. The worker: prefetch 1; claim the job with `UPDATE … WHERE status IN ('queued','processing')` so a duplicate is skipped; ACK only after the result is saved; send failures to the retry queue, and on the third failed attempt mark the job `failed` and send it to the dead-letter queue; exit on a lost connection and let Docker restart it; on `SIGTERM`, finish the job in hand within 12 seconds. **[kept: ADR-012]**
 8. The broker container: non-root, read-only root, all capabilities dropped. Only `compose.dev.yaml` binds AMQP and the UI, to `127.0.0.1`. **[mine: decision log]**
 9. The web app shows the check's status, polling once a second.
 
 **Done when:** a 202 comes back in under 100 ms; checks finish with the worker running; a stopped worker leaves jobs queued and they finish when it returns; a job that always fails ends in the dead-letter queue; the API answers 503 when the broker is down.
 
 ---
+
+<a id="forecast-cache-and-autoscaling"></a>
 
 ## Week 07 · FirstFrost: forecast cache and autoscaling {#week-07}
 
@@ -172,6 +186,8 @@ My backend brief models the garden as spaces → plants → logs, with tasks. Th
 **Done when:** a second request for the same cell is a HIT; the API keeps answering with Valkey stopped; a spike scales replicas up and they come back down after it; nothing but the forecast host is reachable from inside.
 
 ---
+
+<a id="logs-metrics-and-alerts"></a>
 
 ## Week 08 · FirstFrost: logs, metrics and alerts {#week-08}
 

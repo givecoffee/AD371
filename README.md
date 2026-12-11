@@ -19,4 +19,4 @@ Coursework for AD371 at North Seattle College. Most weeks build on **[FirstFrost
 
 The architecture comes from my FirstFrost design documents (PRD and Design Spec, backend brief and Design Decisions, ARCHITECTURE v2.0, Design Brief, decision log, ADR-007 and the rootzone project context). Each week's AI disclosure names which calls came from them and which Claude proposed and I kept.
 
-[`rebuild-spec/`](rebuild-spec/README.md) is my step-by-step specification for rebuilding every week from scratch from those documents ([on Pages](https://givecoffee.github.io/AD371/rebuild-spec/)). It is a spec, not the prompts I sent.
+[`rebuild-spec/`](rebuild-spec/README.md) is my step-by-step specification for rebuilding every week from scratch from those documents ([on Pages](https://givecoffee.github.io/AD371/rebuild-spec/)). For the FirstFrost weeks there are also standalone [rebuild prompts](https://givecoffee.github.io/AD371/rebuild-prompts/), one per feature; the source is FirstFrost [`docs/REBUILD-PROMPTS.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/REBUILD-PROMPTS.md). Neither is a record of how the build was made.
