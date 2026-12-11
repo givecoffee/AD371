@@ -9,3 +9,4 @@ Coursework for AD371 at North Seattle College. Most weeks build on **[FirstFrost
 | 03 | Multi-Subnet Network & Load Balancer | [`week03-network-lb/`](week03-network-lb/): `firstfrost` repo, tag `w03-network` |
 | 04 | Containerization & Orchestration | [`week04-containers/`](week04-containers/): `firstfrost` repo, tag `w04-containers` |
 | 05 | Polyglot Persistence (SQL + NoSQL) | [`week05-polyglot/`](week05-polyglot/): `firstfrost` PR #46 |
+| 06 | Asynchronous Processing & Message Queues | [`week06-async/`](week06-async/): `firstfrost` PR #48 |
