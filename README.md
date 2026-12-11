@@ -11,3 +11,4 @@ Coursework for AD371 at North Seattle College. Most weeks build on **[FirstFrost
 | 05 | Polyglot Persistence (SQL + NoSQL) | [`week05-polyglot/`](week05-polyglot/): `firstfrost` PR #46 |
 | 06 | Asynchronous Processing & Message Queues | [`week06-async/`](week06-async/): `firstfrost` PR #48 |
 | 07 | Caching Strategies & Dynamic Auto-Scaling | [`week07-caching/`](week07-caching/): `firstfrost` PR #50 |
+| 08 | Telemetry, Observability & Alerting | [`week08-observability/`](week08-observability/): `firstfrost` PR #52 |
