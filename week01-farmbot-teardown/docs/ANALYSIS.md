@@ -1,6 +1,6 @@
 # FarmBot Web App: architectural analysis
 
-_Target system: [FarmBot/Farmbot-Web-App](https://github.com/FarmBot/Farmbot-Web-App) (hosted at my.farm.bot). Sources checked Dec 9, 2026 against `main`._
+_Target system: [FarmBot/Farmbot-Web-App](https://github.com/FarmBot/Farmbot-Web-App) (hosted at my.farm.bot). Sources checked against `main`._
 
 ## Style
 
@@ -65,4 +65,4 @@ These eight claims came from Claude's first pass. **Claude's check** is its own 
 1. **FarmBot as-is:** browser, Rails API, Postgres, Valkey, RabbitMQ (MQTT + WebSockets), `delayed_job`, `rabbit_jobs`, FarmBot OS, with the REST and broker paths labeled.
 2. **rootzone mapped onto it:** the same layout with the differences marked (SSE instead of browser MQTT, no REST path from devices, no command path yet).
 
-_Write both yourself in Mermaid; the rubric asks for self-authored diagrams._
+_Both diagrams are mine to draw in Mermaid._

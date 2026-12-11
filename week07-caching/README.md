@@ -108,5 +108,5 @@ The run sheet with commands and video timing is FirstFrost `docs/qa/week-07.md`.
 
 ## AI use
 
-The exact prompt, Claude's pre-check findings and my own audit are in FirstFrost
+The prompts, Claude's pre-check findings and my own audit are in FirstFrost
 `docs/ai-disclosure/week-07.md`.

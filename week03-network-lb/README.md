@@ -47,7 +47,7 @@ docker compose down                                          # stop; add -v to d
 
 ## QA summary
 
-| Check | Expected | Result (Claude's run, Dec 11) |
+| Check | Expected | Result (automated run) |
 | --- | --- | --- |
 | 10+ requests | Replicas alternate (round-robin) | 6/6 across two replicas, never the same twice in a row |
 | Stop one replica mid-load | 100% served, no 502 | 40/40 returned 200 |
@@ -62,5 +62,5 @@ The run sheet with commands and video timing is FirstFrost `docs/qa/week-03.md`.
 
 ## AI use
 
-Exact prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
+Prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
 `docs/ai-disclosure/week-03.md`.

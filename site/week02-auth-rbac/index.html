@@ -235,9 +235,10 @@
 
   <section aria-labelledby="ai-h">
     <div class="wrap grid">
-      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
         <!-- Keep this true: update after the audit findings are verified. -->
+        <p>The architecture and stack are mine: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#architecture-i-designed">the decisions I made</a>.</p>
         <p>An AI assistant drafted the first version. The audit that followed looked for the places generated auth code tends to be wrong: what the database role is allowed to do, what error messages give away, and what ships in the build.</p>
         <p>The prompts, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-02.md">AI disclosure</a>.</p>
       </div>
