@@ -1,0 +1,61 @@
+# The single public entry point. Clients only ever see :8080; which service answers a path
+# is decided here, so moving a domain out of the monolith never changes a client's URL.
+{
+	admin localhost:2019
+	auto_https off
+	servers {
+		timeouts {
+			read_header 10s
+			idle 60s
+		}
+	}
+}
+
+(upstream_defaults) {
+	header_up X-Request-Id {http.request.uuid}
+	# Which container answered, set by the gateway itself rather than trusted from the app.
+	header_down X-Upstream {http.reverse_proxy.upstream.hostport}
+	header_down X-Request-Id {http.request.uuid}
+	transport http {
+		dial_timeout 2s
+		response_header_timeout 10s
+	}
+	# A stopped service gets one try and a fast 502, never a hanging request.
+	lb_try_duration 0
+}
+
+:8080 {
+	encode zstd gzip
+	header {
+		Content-Security-Policy "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+		X-Content-Type-Options nosniff
+		Referrer-Policy no-referrer
+		-Server
+	}
+
+	handle /healthz {
+		respond "ok" 200
+	}
+
+	# Domains already taken out of the monolith. scripts/cutover.sh writes or removes these
+	# files and reloads Caddy without dropping a connection.
+	import /etc/caddy/routes.d/*.caddy
+
+	# Everything else under /api is still the monolith's.
+	handle /api/* {
+		reverse_proxy legacy:3000 {
+			import upstream_defaults
+		}
+	}
+
+	handle {
+		root * /srv/dashboard
+		file_server
+	}
+
+	handle_errors 502 503 504 {
+		header Content-Type application/problem+json
+		header Cache-Control no-store
+		respond `{"title":"Bad Gateway","status":{err.status_code},"detail":"The service behind this route isn't answering. Other routes are unaffected."}` {err.status_code}
+	}
+}

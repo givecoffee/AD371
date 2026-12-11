@@ -1,0 +1,175 @@
+# Strangler Fig prototype: one gateway, the legacy monolith, the extracted inventory
+# service, a sync worker and one database per side. Only the gateway has a published port.
+name: strangler
+
+x-hardened: &hardened
+  security_opt: ["no-new-privileges:true"]
+  cap_drop: [ALL]
+  read_only: true
+  tmpfs: [/tmp]
+
+x-node: &node
+  <<: *hardened
+  build: .
+  image: strangler-node:local
+  restart: unless-stopped
+  deploy:
+    resources:
+      limits: { cpus: "0.5", memory: 192M, pids: 100 }
+
+x-pg-health: &pg-health
+  interval: 5s
+  timeout: 3s
+  retries: 10
+
+secrets:
+  legacy_db_superuser_password: { file: ./secrets/legacy_db_superuser_password }
+  legacy_app_password: { file: ./secrets/legacy_app_password }
+  legacy_cdc_password: { file: ./secrets/legacy_cdc_password }
+  inventory_db_superuser_password: { file: ./secrets/inventory_db_superuser_password }
+  inventory_app_password: { file: ./secrets/inventory_app_password }
+  inventory_sync_password: { file: ./secrets/inventory_sync_password }
+
+networks:
+  edge: {}
+  # Gateway to services. internal: no route to the internet.
+  app: { internal: true }
+  legacy-data: { internal: true }
+  inventory-data: { internal: true }
+
+volumes:
+  legacy-pg: {}
+  inventory-pg: {}
+
+services:
+  gateway:
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    ports: ["127.0.0.1:${GATEWAY_PORT:-8080}:8080"]
+    volumes:
+      - ./gateway/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./gateway/routes.d:/etc/caddy/routes.d:ro
+      - ./dashboard:/srv/dashboard:ro
+    networks: [edge, app]
+    <<: *hardened
+    tmpfs: [/tmp, /data, /config]
+    cap_add: [NET_BIND_SERVICE]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 128M, pids: 100 }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/healthz"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      legacy: { condition: service_healthy }
+      inventory: { condition: service_healthy }
+
+  legacy:
+    <<: *node
+    command: ["node", "services/legacy/main.ts"]
+    environment:
+      PORT: 3000
+      DB_HOST: legacy-db
+      DB_NAME: farmstand
+      DB_USER: legacy_app
+      DB_PASSWORD_FILE: /run/secrets/legacy_app_password
+      LEGACY_DELAY_MS: ${LEGACY_DELAY_MS:-150}
+      LEGACY_JITTER_MS: ${LEGACY_JITTER_MS:-100}
+    secrets: [legacy_app_password]
+    networks: [app, legacy-data]
+    healthcheck: &node-health
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:3000/healthz').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      legacy-db: { condition: service_healthy }
+
+  inventory:
+    <<: *node
+    command: ["node", "services/inventory/main.ts"]
+    environment:
+      PORT: 3000
+      DB_HOST: inventory-db
+      DB_NAME: inventory
+      DB_USER: inventory_app
+      DB_PASSWORD_FILE: /run/secrets/inventory_app_password
+    secrets: [inventory_app_password]
+    networks: [app, inventory-data]
+    healthcheck: *node-health
+    depends_on:
+      inventory-db: { condition: service_healthy }
+
+  sync:
+    <<: *node
+    command: ["node", "services/sync/main.ts"]
+    environment:
+      LEGACY_DB_HOST: legacy-db
+      LEGACY_DB_NAME: farmstand
+      LEGACY_DB_USER: legacy_cdc
+      LEGACY_DB_PASSWORD_FILE: /run/secrets/legacy_cdc_password
+      INVENTORY_DB_HOST: inventory-db
+      INVENTORY_DB_NAME: inventory
+      INVENTORY_DB_USER: inventory_sync
+      INVENTORY_DB_PASSWORD_FILE: /run/secrets/inventory_sync_password
+      SYNC_INTERVAL_MS: 500
+      HEARTBEAT_FILE: /tmp/heartbeat
+    secrets: [legacy_cdc_password, inventory_sync_password]
+    # No app network: the worker talks to the two databases and nothing else.
+    networks: [legacy-data, inventory-data]
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "const t=Number(require('fs').readFileSync('/tmp/heartbeat','utf8'));process.exit(Date.now()-t<15000?0:1)"
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    depends_on:
+      legacy-db: { condition: service_healthy }
+      inventory-db: { condition: service_healthy }
+
+  legacy-db:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    environment:
+      POSTGRES_DB: farmstand
+      POSTGRES_PASSWORD_FILE: /run/secrets/legacy_db_superuser_password
+    secrets: [legacy_db_superuser_password, legacy_app_password, legacy_cdc_password]
+    volumes:
+      - legacy-pg:/var/lib/postgresql
+      - ./db/legacy:/docker-entrypoint-initdb.d:ro
+    networks: [legacy-data]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M, pids: 200 }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d farmstand"]
+      <<: *pg-health
+
+  inventory-db:
+    image: postgres:18-alpine@sha256:160c9d77c84f677c94b26bd4756374f9e5a482a2d225b727776e4d8ad864bf58
+    environment:
+      POSTGRES_DB: inventory
+      POSTGRES_PASSWORD_FILE: /run/secrets/inventory_db_superuser_password
+    secrets: [inventory_db_superuser_password, inventory_app_password, inventory_sync_password]
+    volumes:
+      - inventory-pg:/var/lib/postgresql
+      - ./db/inventory:/docker-entrypoint-initdb.d:ro
+    networks: [inventory-data]
+    security_opt: ["no-new-privileges:true"]
+    deploy:
+      resources:
+        limits: { cpus: "0.5", memory: 256M, pids: 200 }
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres -d inventory"]
+      <<: *pg-health

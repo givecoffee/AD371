@@ -1,0 +1,126 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Farm stand gateway · Strangler Fig prototype</title>
+    <meta
+      name="description"
+      content="Sends requests through one gateway and shows which service answered each one: the legacy monolith or the extracted inventory service."
+    />
+    <link rel="icon" href="favicon.svg" type="image/svg+xml" />
+    <link rel="stylesheet" href="styles.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to content</a>
+    <header class="top">
+      <div class="wrap top-row">
+        <p class="brand">Farm stand gateway</p>
+        <p class="origin">One origin: <code id="origin">this page's host</code></p>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <section class="intro">
+        <p class="eyebrow">AD371 · Week 10 · Strangler Fig prototype</p>
+        <h1>Which service answered?</h1>
+        <p class="lede">
+          Every request below goes to the same gateway. The gateway sends inventory to the new
+          service once it has been cut over, and everything else to the old monolith. The client
+          never changes its address.
+        </p>
+      </section>
+
+      <section class="routes" aria-labelledby="routes-h">
+        <h2 id="routes-h">Routes, as last seen</h2>
+        <ul class="route-list" id="route-list">
+          <li data-path="/api/users">
+            <code>/api/users</code><span class="owner" data-owner="unknown">Not checked yet</span>
+          </li>
+          <li data-path="/api/orders">
+            <code>/api/orders</code><span class="owner" data-owner="unknown">Not checked yet</span>
+          </li>
+          <li data-path="/api/inventory">
+            <code>/api/inventory</code
+            ><span class="owner" data-owner="unknown">Not checked yet</span>
+          </li>
+        </ul>
+      </section>
+
+      <section class="controls" aria-labelledby="controls-h">
+        <h2 id="controls-h">Send a request</h2>
+        <div class="buttons">
+          <button type="button" data-method="GET" data-path="/api/users">GET /api/users</button>
+          <button type="button" data-method="GET" data-path="/api/orders">GET /api/orders</button>
+          <button type="button" data-method="GET" data-path="/api/inventory">
+            GET /api/inventory
+          </button>
+          <button type="button" data-method="POST" data-path="/api/orders" data-sample="order">
+            POST /api/orders <span class="hint">sample order</span>
+          </button>
+        </div>
+        <div class="buttons secondary">
+          <button type="button" id="run-all" class="primary">Run all three GETs</button>
+          <label class="watch"><input type="checkbox" id="watch" /> Repeat every second</label>
+          <button type="button" id="clear">Clear log</button>
+        </div>
+      </section>
+
+      <section class="stats" aria-label="Totals">
+        <div class="stat legacy">
+          <span class="stat-label"
+            ><span class="mark" aria-hidden="true"></span>Legacy monolith</span
+          >
+          <span class="stat-value" id="n-legacy">0</span>
+          <span class="stat-sub" id="p-legacy">median —</span>
+        </div>
+        <div class="stat modern">
+          <span class="stat-label"
+            ><span class="mark" aria-hidden="true"></span>Modern service</span
+          >
+          <span class="stat-value" id="n-modern">0</span>
+          <span class="stat-sub" id="p-modern">median —</span>
+        </div>
+        <div class="stat failed">
+          <span class="stat-label"
+            ><span class="mark" aria-hidden="true"></span>Gateway errors</span
+          >
+          <span class="stat-value" id="n-failed">0</span>
+          <span class="stat-sub" id="p-failed">502, 503 or 504</span>
+        </div>
+      </section>
+
+      <section class="log" aria-labelledby="log-h">
+        <h2 id="log-h">Request log</h2>
+        <p class="empty" id="empty">Nothing sent yet. Pick a request above.</p>
+        <table id="log-table" hidden>
+          <thead>
+            <tr>
+              <th scope="col">Time</th>
+              <th scope="col">Request</th>
+              <th scope="col">Status</th>
+              <th scope="col">Served by</th>
+              <th scope="col">Latency</th>
+            </tr>
+          </thead>
+          <tbody id="log-body"></tbody>
+        </table>
+        <p class="sr-only" aria-live="polite" id="announce"></p>
+      </section>
+
+      <section class="detail" aria-labelledby="detail-h">
+        <h2 id="detail-h">Response</h2>
+        <p class="detail-meta" id="detail-meta">Select a row to see its headers and body.</p>
+        <pre id="detail-body" tabindex="0"></pre>
+      </section>
+    </main>
+
+    <footer class="wrap foot">
+      <p>
+        Simulated data for a fictional farm stand. The monolith adds about 150 to 250 ms to every
+        answer to stand in for an older app server.
+      </p>
+    </footer>
+  </body>
+</html>

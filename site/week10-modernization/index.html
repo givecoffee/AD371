@@ -1,0 +1,330 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src 'self' data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Replace it while it runs: a Strangler Fig migration — AD371 Week 10</title>
+<meta name="description" content="A farm stand's monolith, modernized one domain at a time: one gateway in front, inventory extracted to its own service and database, kept in step by change data capture, and cut over with zero failed requests. AD371 Week 10.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M8 24V8M8 16h9M17 16l7-6M17 16l7 6' stroke='%23e9e4d8' stroke-width='2.4' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+
+  .zone { fill: none; stroke: var(--rule); stroke-width: 1.25; stroke-dasharray: 5 4; }
+  .zone.new { stroke: var(--moss-2); }
+  .t-zone { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-zone.new { fill: var(--moss-2); }
+  .shot { margin: 0; border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; background: var(--paper-2); }
+  .shot img { display: block; width: 100%; height: auto; }
+  .phases { list-style: none; margin: 0; padding: 0; counter-reset: ph; }
+  .phases li { display: grid; grid-template-columns: 56px 1fr; gap: 0 16px; padding: 18px 0; border-bottom: 1px solid var(--rule); }
+  .phases li::before { counter-increment: ph; content: "0" counter(ph); font: 12px/1.9 var(--mono); color: var(--signal); grid-row: span 2; }
+  .phases h3 { margin: 0 0 4px; }
+  .phases p { margin: 0; color: var(--ink-2); font-size: 15px; max-width: 62ch; }
+</style>
+</head><body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 10 · Legacy modernization</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Strangler Fig, not big bang</p>
+    <h1>Replace it while it runs</h1>
+    <p class="lede">A farm stand’s monolith, modernized one domain at a time: one gateway in front, inventory moved to its own service and database, and a cutover nobody notices.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/givecoffee/AD371/blob/main/week10-modernization/README.md">README, setup &amp; QA</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/tree/main/week10-modernization">Code</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 10 prototype runs as a local Docker Compose topology. CI builds it and runs all 21 QA checks on every pull request.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why it matters</h2>
+      <div class="prose">
+        <p>The farm stand’s app is one process with one database. A fix to stock counts ships with checkout, so every small change risks the part that takes money. The tempting answer is to rewrite it all, and that’s the answer that stalls for a year while the old app keeps earning.</p>
+        <p>The Strangler Fig pattern grows the new system around the old one instead. Every request goes through a gateway first; each domain moves behind it when it’s ready, and the old code shrinks until nothing calls it.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="arch-h">
+    <div class="wrap grid">
+      <h2 id="arch-h">The topology</h2>
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 900 300" role="img" aria-labelledby="a-title a-desc">
+            <title id="a-title">Strangler Fig topology</title>
+            <desc id="a-desc">A client talks only to the gateway on one port. The gateway sends users and orders to the legacy monolith, which uses the farmstand database. After cutover it sends inventory to the new inventory service, which has its own database. A sync worker reads outbox events from the legacy database and applies them to the inventory database.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker></defs>
+            <rect class="zone" x="440" y="8" width="452" height="104" rx="10"/>
+            <text class="t-zone" x="452" y="26">LEGACY ZONE</text>
+            <rect class="zone new" x="440" y="188" width="452" height="104" rx="10"/>
+            <text class="t-zone new" x="452" y="206">MODERN ZONE</text>
+            <rect class="bx" x="10" y="120" width="150" height="60" rx="8"/>
+            <text class="t-name" x="24" y="146">Client</text><text class="t-sub" x="24" y="164">one origin, :8080</text>
+            <rect class="bx key" x="210" y="110" width="170" height="80" rx="8"/>
+            <text class="t-name" x="224" y="138">Gateway</text><text class="t-sub" x="224" y="156">Caddy, routes by path</text><text class="t-sub" x="224" y="172">reload = cutover</text>
+            <rect class="bx" x="452" y="36" width="178" height="64" rx="8"/>
+            <text class="t-name" x="466" y="62">Legacy monolith</text><text class="t-sub" x="466" y="80">users · orders</text>
+            <rect class="bx" x="700" y="36" width="180" height="64" rx="8"/>
+            <text class="t-name" x="714" y="62">farmstand DB</text><text class="t-sub" x="714" y="80">+ outbox table</text>
+            <rect class="bx key" x="452" y="216" width="178" height="64" rx="8"/>
+            <text class="t-name" x="466" y="242">Inventory service</text><text class="t-sub" x="466" y="260">Hono · zod · own DB</text>
+            <rect class="bx" x="700" y="216" width="180" height="64" rx="8"/>
+            <text class="t-name" x="714" y="242">inventory DB</text><text class="t-sub" x="714" y="260">never negative</text>
+            <rect class="bx" x="722" y="124" width="136" height="44" rx="8"/>
+            <text class="t-name" x="736" y="151">Sync worker</text>
+            <path class="wire" d="M160 150H206" marker-end="url(#ah)"/>
+            <path class="wire" d="M380 132C412 132 416 68 448 68" marker-end="url(#ah)"/>
+            <text class="t-wire" x="246" y="94">/api/users, /api/orders</text>
+            <path class="wire" d="M380 168C412 168 416 248 448 248" marker-end="url(#ah)"/>
+            <text class="t-wire" x="246" y="214">/api/inventory</text>
+            <path class="wire" d="M630 68H696" marker-end="url(#ah)"/>
+            <path class="wire" d="M630 248H696" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M790 100V120" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M790 168V212" marker-end="url(#ah)"/>
+            <text class="t-wire" x="782" y="184" text-anchor="end">events, once each</text>
+          </svg>
+        </div>
+        <figcaption>Only the gateway is published. The databases sit on internal networks, and the sync worker is the only service that can reach both.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="road-h">
+    <div class="wrap grid">
+      <h2 id="road-h">Roadmap</h2>
+      <ol class="phases">
+        <li><h3>Assessment</h3><p>Map the monolith’s domains and who calls what. Inventory goes first: it changes most, has the clearest boundary, and checkout needs only one thing from it.</p></li>
+        <li><h3>Strangler proxy</h3><p>Put the gateway in front of everything, routing every path to the monolith. Clients change their address once and never again.</p></li>
+        <li><h3>Component extraction</h3><p>Build the inventory service and its own database. The monolith writes an event for every stock change in the same transaction; a worker backfills and then applies those events until both sides match.</p></li>
+        <li><h3>Cutover</h3><p>Move <code>/api/inventory</code> with a graceful reload. In-flight requests finish on the old route; the old route stays one command away.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="cut-h">
+    <div class="wrap grid">
+      <h2 id="cut-h">The cutover</h2>
+      <div>
+        <div class="stat">
+          <div><b>0</b><span>Failed requests out of 200 sent while the route moved.</span></div>
+          <div><b>~3 ms</b><span>For a clean 502 when the monolith is stopped. No hang, no timeout.</span></div>
+          <div><b>21 / 21</b><span>QA checks passing, locally and in CI against the built images.</span></div>
+        </div>
+        <figure class="shot" style="margin-top:28px">
+          <picture>
+            <source srcset="dashboard-dark.webp" media="(prefers-color-scheme: dark)">
+            <img src="dashboard-light.webp" width="1240" height="870" loading="lazy" alt="The gateway dashboard after cutover. Users and orders are marked Legacy monolith with an orange square; inventory is marked Modern service with a green circle. The monolith's median answer is about 180 ms and the new service's is 10 ms.">
+          </picture>
+        </figure>
+        <p class="status">The dashboard reads the <code>X-Served-By</code> header on each answer. Colour, shape and a text label each mark which service replied.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>An outbox, not dual writes</h3><p class="why">Writing to two databases from the app can half-fail. The monolith writes the change and its event in one transaction, and a worker carries the event across. It’s the same table Debezium would read in production.</p></li>
+        <li><span class="num">02</span><h3>Apply each event once</h3><p class="why">The worker records every event id in the same transaction as its change, so a retry or a second worker changes nothing. The backfill starts from a consistent snapshot and a high-water mark.</p></li>
+        <li><span class="num">03</span><h3>Backorders counted, not hidden</h3><p class="why">The old checkout let stock go negative; the new service can’t. A shortfall is counted, a restock fills it first, and both sides always net to the same number.</p></li>
+        <li><span class="num">04</span><h3>The gateway owns the address</h3><p class="why">Clients only know one origin. Moving a domain is a route change and a reload, and the browser never needs a cross-origin call.</p></li>
+        <li><span class="num">05</span><h3>Least privilege everywhere</h3><p class="why">Each service has its own database role. Containers run read-only, as non-root, with every capability dropped, on networks that reach only what they need.</p></li>
+        <li><span class="num">06</span><h3>Rollback, honestly</h3><p class="why">Until the new service takes writes, rolling back is one command. After that, its writes don’t flow back, so the next phase makes it the only writer of stock.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Transparent routing</td><td>Legacy paths from the monolith, inventory from the new service, one origin</td><td>Pass, shown by <code>X-Served-By</code> and <code>X-Upstream</code></td></tr>
+              <tr><td>Data parity</td><td>Both databases net to the same stock</td><td>Pass, including a backorder later restocked</td></tr>
+              <tr><td>Zero-downtime cutover</td><td>No failed requests during the reload</td><td>0 of 200</td></tr>
+              <tr><td>Fault isolation</td><td>Stop the monolith: inventory stays up, legacy paths 502 cleanly</td><td>200 and a JSON 502 in about 3 ms</td></tr>
+              <tr><td>Rollback</td><td>One command sends inventory back</td><td>Pass</td></tr>
+              <tr><td>Dashboard</td><td>1920 × 1080 and phone, light and dark</td><td>No sideways scroll; the log becomes cards on a phone</td></tr>
+              <tr><td>Console</td><td>Clean, no CORS</td><td>No errors or warnings; the content policy allows only its own origin</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>25 unit tests cover both services and the sync rules. CI runs them with the type check, then builds the images and runs the full QA script against the stack.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the services, the gateway and the QA script, then ran the whole stack to check them. Running it is what caught the subtle part: the first sync rule handled backorders in a way that let the two databases drift apart after a restock, which the parity check exposed before anything was cut over.</p>
+        <p>The prompts and findings are in the <a href="https://github.com/givecoffee/AD371/blob/main/week10-modernization/README.md#ai-disclosure-and-prompt-appendix">README’s AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">Out of the rewrite trap</h2>
+      <div class="prose">
+        <p>Nothing here required stopping the old app. Each step shipped on its own and could be undone on its own, so the farm stand kept selling the whole time.</p>
+        <p>The next slice is checkout reserving stock through the new API. After that, the monolith’s inventory table has no readers and can go.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>Strangler Fig modernization · AD371 Week 10</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
