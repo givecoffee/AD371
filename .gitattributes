@@ -1,0 +1,12 @@
+# Keep LF line endings on every OS. Shell scripts and config files are run
+# inside Linux containers, where CRLF breaks them ("bad interpreter", "$'\r'").
+* text=auto eol=lf
+
+# Never touch binary files.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.gif binary
+*.ico binary
+*.zip binary
+*.pdf binary

@@ -1,0 +1,33 @@
+{
+  "name": "rootzone",
+  "version": "0.1.0",
+  "private": true,
+  "description": "FarmBot-style device → broker → worker → Postgres → live dashboard pipeline for remote hydroponic reservoirs.",
+  "type": "module",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "secrets": "node scripts/init-secrets.mjs",
+    "dev:web": "vite",
+    "build:web": "vite build",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@hono/node-server": "2.1.11",
+    "hono": "4.13.24",
+    "mqtt": "5.17.0",
+    "pg": "8.23.1",
+    "rabbitmq-client": "5.2.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "24.19.4",
+    "@types/pg": "8.23.1",
+    "typescript": "6.0.3",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

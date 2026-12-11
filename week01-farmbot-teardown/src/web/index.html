@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="Live reservoir readings from the farm's hydroponic tanks.">
+  <title>Reservoirs · rootzone</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+  <script type="module" src="./main.ts"></script>
+</head>
+<body>
+  <a class="skip" href="#tanks">Skip to tanks</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-row">
+      <a class="wordmark" href="/" aria-current="page">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>rootzone</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="/" aria-current="page">Reservoirs</a>
+        <a href="/mapping.html">How it maps to FarmBot</a>
+      </nav>
+      <p class="conn" id="conn" role="status" data-state="connecting">
+        <span class="dot" aria-hidden="true"></span><span id="conn-text">Connecting…</span>
+      </p>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow">Family farm · greenhouse</p>
+        <h1 id="page-title">Reservoirs</h1>
+        <p class="lede">pH, nutrient strength (EC) and water temperature from each tank, live. A tank that stops reporting turns amber after 30 seconds, because a quiet sensor looks exactly like a healthy one.</p>
+      </div>
+      <div class="field window-field">
+        <label for="window">History</label>
+        <select id="window" name="window">
+          <option value="15" selected>Last 15 minutes</option>
+          <option value="60">Last hour</option>
+          <option value="360">Last 6 hours</option>
+          <option value="1440">Last 24 hours</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="alerts" aria-labelledby="alerts-title">
+      <h2 id="alerts-title" class="section-title">Needs attention</h2>
+      <ul id="alerts" class="alert-list"><li class="muted">Loading…</li></ul>
+      <p id="alert-announcer" class="visually-hidden" aria-live="polite"></p>
+    </section>
+
+    <section aria-labelledby="tanks-title">
+      <h2 id="tanks-title" class="section-title visually-hidden">Tanks</h2>
+      <div id="tanks" class="tanks" tabindex="-1">
+        <p class="muted">Loading tanks…</p>
+      </div>
+    </section>
+
+    <section class="rejected" aria-labelledby="rejected-title">
+      <div class="section-head">
+        <h2 id="rejected-title" class="section-title">Rejected readings</h2>
+        <p class="muted small">Malformed, impossible or spoofed messages. They're kept here instead of silently dropped, so a failing probe shows up.</p>
+      </div>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="rejected-title">
+        <table>
+          <thead>
+            <tr><th scope="col">Time</th><th scope="col">Tank</th><th scope="col">Reason</th><th scope="col">Payload excerpt</th></tr>
+          </thead>
+          <tbody id="rejected-body"><tr><td colspan="4" class="muted">Loading…</td></tr></tbody>
+        </table>
+      </div>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p class="muted small">rootzone · AD371 Week 01 prototype · readings arrive device → RabbitMQ → worker → Postgres → this page.</p>
+  </footer>
+
+  <dialog id="edit-dialog" aria-labelledby="edit-title">
+    <form id="edit-form" novalidate>
+      <header class="dialog-head">
+        <h2 id="edit-title">Edit thresholds</h2>
+        <p class="muted small" id="edit-sub"></p>
+      </header>
+
+      <p id="form-error" class="form-error" role="alert" hidden></p>
+
+      <div class="field">
+        <label for="f-name">Tank name</label>
+        <input id="f-name" name="name" type="text" autocomplete="off" aria-describedby="f-name-hint f-name-err">
+        <p class="hint" id="f-name-hint"><span id="f-name-count">0</span>/60 characters</p>
+        <p class="err" id="f-name-err"></p>
+      </div>
+
+      <fieldset>
+        <legend>pH <span class="muted">(0–14)</span></legend>
+        <div class="pair">
+          <div class="field"><label for="f-ph_min">Min</label><input id="f-ph_min" name="ph_min" inputmode="decimal" autocomplete="off" aria-describedby="f-ph_min-err"><p class="err" id="f-ph_min-err"></p></div>
+          <div class="field"><label for="f-ph_max">Max</label><input id="f-ph_max" name="ph_max" inputmode="decimal" autocomplete="off" aria-describedby="f-ph_max-err"><p class="err" id="f-ph_max-err"></p></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>EC <span class="muted">(mS/cm, 0–10)</span></legend>
+        <div class="pair">
+          <div class="field"><label for="f-ec_min">Min</label><input id="f-ec_min" name="ec_min" inputmode="decimal" autocomplete="off" aria-describedby="f-ec_min-err"><p class="err" id="f-ec_min-err"></p></div>
+          <div class="field"><label for="f-ec_max">Max</label><input id="f-ec_max" name="ec_max" inputmode="decimal" autocomplete="off" aria-describedby="f-ec_max-err"><p class="err" id="f-ec_max-err"></p></div>
+        </div>
+      </fieldset>
+
+      <fieldset>
+        <legend>Water temperature <span class="muted">(°C, −5–50)</span></legend>
+        <div class="pair">
+          <div class="field"><label for="f-temp_min">Min</label><input id="f-temp_min" name="temp_min" inputmode="decimal" autocomplete="off" aria-describedby="f-temp_min-err"><p class="err" id="f-temp_min-err"></p></div>
+          <div class="field"><label for="f-temp_max">Max</label><input id="f-temp_max" name="temp_max" inputmode="decimal" autocomplete="off" aria-describedby="f-temp_max-err"><p class="err" id="f-temp_max-err"></p></div>
+        </div>
+      </fieldset>
+
+      <div class="dialog-actions">
+        <button type="button" class="btn ghost" id="edit-cancel">Cancel</button>
+        <button type="submit" class="btn" id="edit-save">Save thresholds</button>
+      </div>
+    </form>
+  </dialog>
+
+  <p id="toast" class="toast" role="status" aria-live="polite"></p>
+</body>
+</html>
