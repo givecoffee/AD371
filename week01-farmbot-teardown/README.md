@@ -1,0 +1,133 @@
+# rootzone
+
+**Live readings from remote hydroponic reservoirs, built by tearing down how FarmBot gets data from a device to a browser.**
+
+AD371 Week 01 · Architectural Analysis, AI-Assisted Prototyping & QA · part of the [FirstFrost](https://github.com/givecoffee/firstfrost) project.
+
+---
+
+## Why this exists
+
+FirstFrost started with two growing problems in two places.
+
+**At home in Seattle**, I grow superhot peppers: Carolina Reapers and other varieties that are really tropical perennials. They need a long warm season, cold nights well above freezing damage them, and here they spend the winter indoors under lights. The hard part is timing and care: when to start seeds, when to bring plants in, and what each plant needs for light and nutrients. That's what the FirstFrost app is for.
+
+**At a family farm somewhere else**, there's a greenhouse with hydroponic reservoirs and automated watering and nutrient systems. I'm usually not there, and much of the work happens over a weak internet connection. The hard part there is knowing when a reservoir's pH, nutrient strength (EC) or water temperature drifts, or when a sensor goes quiet, **before the plants show it**.
+
+rootzone is the second problem. For the Week 01 teardown I studied how the [FarmBot Web App](https://github.com/FarmBot/Farmbot-Web-App) moves data from a device to a browser, then rebuilt that subsystem for the farm's tanks.
+
+## What it does
+
+```
+ sensor-tank-a ┐                                            ┌─ /api/devices
+ sensor-tank-b ┼─ MQTT ─▶ RabbitMQ ─ AMQP ─▶ worker ─ SQL ─▶ Postgres ─ LISTEN ─▶ API ─┤
+ sensor-tank-c ┘  (per-device logins)        (validate,        (CHECK limits,       (Hono)└─ /api/stream (SSE) ─▶ dashboard
+                                              manual ack,       per-service roles)
+                                              idempotent)
+```
+
+- **Three simulated tank probes** publish pH, EC and water temperature every 2 seconds. About 3% of messages are garbage on purpose: truncated JSON, impossible pH, missing fields, wrong types, and a reading that claims to be another tank.
+- **RabbitMQ** accepts them over MQTT. Each tank has its own broker login and can publish **only on its own topic**.
+- **The worker** consumes a durable quorum queue with manual acks. It validates every message, stores good readings exactly once, files bad ones as rejected, and announces committed rows to the API in the same transaction.
+- **Postgres** is the system of record. CHECK constraints repeat the physical limits, so even a bug in the worker can't store a pH of 99.
+- **The API** serves the dashboard and streams new readings with Server-Sent Events. The browser never touches the broker.
+- **The dashboard** shows live values, sparklines against each tank's target band, an **amber stale warning after 30 s of silence**, out-of-range alerts, a threshold editor and the rejected-readings log. `/mapping.html` explains how each piece corresponds to FarmBot.
+
+## Decisions and why
+
+The setting shaped these, not just the rubric.
+
+| Decision | Why it matters at a remote farm |
+|---|---|
+| One broker user per device, topic permissions on `rootzone.<id>.readings` | A stolen or cloned sensor credential can't impersonate another tank or read anything. |
+| Device identity comes from the **routing key**, not the message body | The broker already authenticated who published. A body claiming another `device_id` is rejected as `device_id_mismatch`. |
+| Manual ack + `ON CONFLICT (reading_id) DO NOTHING` | Bad links mean redelivery. A reading is stored exactly once, and the dashboard hears about it once. |
+| Quorum queue, dead-letter after 5 failed deliveries | If Postgres is down, messages wait and retry. A message that can never succeed moves aside instead of looping forever. |
+| Malformed readings are **kept**, truncated and stripped of control characters | A probe that's failing shows up as a pattern instead of silently disappearing. |
+| Stale indicator at 30 s | At a remote site, a quiet sensor is the most dangerous state, because it looks like "all fine". |
+| SSE with a 15 s heartbeat instead of browser MQTT (FarmBot's approach) | Viewers are read-only, so they don't need broker credentials. The heartbeat keeps proxies like Cloudflare (≈100 s idle limit) from cutting the stream. |
+| Shared zod schemas (`src/shared`) for worker, API and form | The browser and server can't disagree on what's valid; the form's inline errors are the server's rules. |
+| Separate `ingest` / `data` networks, both internal | Sensors can't reach the database, and the API can't reach the broker. Only the API has a host port, on `127.0.0.1`. |
+| Per-service DB roles: `rootzone_writer` (insert only), `rootzone_api` (read + edit thresholds only) | A compromised API can't insert fake readings or delete history; a compromised worker can't read or change thresholds. |
+| Per-service Docker secrets, non-root, read-only filesystem, `cap_drop: ALL`, images tagged by git SHA | Each container gets only the passwords it uses, and the image that's running can be traced to a commit. |
+
+### Deliberately deferred: actuation
+
+"Automatic watering" eventually means **commands** to devices (run a pump, dose nutrient A), not just readings. FarmBot's broker carries both. rootzone stays **read-only** this week, because commands bring real risks: a command delivered twice doses twice, a lost link needs a safe default, and someone has to decide who's allowed to trigger a dose. That's planned with role-based access control (Week 02) and async jobs with ACK/NACK and a dead-letter queue (Week 06). Long term, this ingest pipeline moves into FirstFrost's worker, so the home garden and the farm become one system.
+
+## Run it
+
+**Needs:** Docker Desktop and Node ≥ 22.18 (only for the secrets script and tests).
+
+```sh
+cd week01-farmbot-teardown
+npm ci
+npm run secrets                  # creates ./secrets (git-ignored), RabbitMQ definitions included
+sh scripts/up.sh                 # builds rootzone:<git sha>, starts everything
+open http://127.0.0.1:8080
+```
+
+Build step 1 gate, which proves the broker enforces per-device permissions:
+
+```sh
+docker compose --profile check run --rm acl-check
+# PASS  wrong password is refused
+# PASS  tank-a publishes to its own topic
+# PASS  tank-a cannot publish as tank-b
+# PASS  tank-a cannot subscribe to readings
+```
+
+Optional RabbitMQ UI on `127.0.0.1:15672` (login `admin`, password in `secrets/rmq_admin_password`):
+
+```sh
+docker compose -f compose.yaml -f compose.admin.yaml up -d rabbitmq
+```
+
+Stop: `docker compose down`. Wipe data: `docker compose down -v`.
+
+## Tests
+
+```sh
+npm test                         # unit tests (integration tests skip without a database)
+sh scripts/test-integration.sh   # all tests against a throwaway Postgres built from db/init
+npm run typecheck
+```
+
+43 tests cover message validation (every malformed case above), threshold rules, the worker against real Postgres (redelivery, spoofing, unknown device, database outage), and the API (field errors, CSRF/Origin checks, body limits, no error leakage, SSE and the stream cap).
+
+## QA
+
+Full run sheet: [`docs/QA.md`](docs/QA.md).
+
+| Area | Result |
+|---|---|
+| Functional (live updates, stale, alerts, rejected log) | _fill in_ |
+| Threshold form edge cases | _fill in_ |
+| 1920×1080 / tablet / phone | _fill in_ |
+| Chrome **and** Firefox | _fill in_ |
+| Console errors / 404s | _fill in_ |
+| Accessibility (labels, tab order, focus) | _fill in_ |
+
+## Architectural analysis
+
+[`docs/ANALYSIS.md`](docs/ANALYSIS.md): the FarmBot teardown, with each claim marked verified, corrected or unverified against the source.
+
+## AI disclosure
+
+[`docs/AI-DISCLOSURE.md`](docs/AI-DISCLOSURE.md): tool, exact prompts, what the AI produced, what its own checks caught, and what I verified, corrected or customized.
+
+## Layout
+
+```
+broker/          RabbitMQ config + plugins (users/permissions are generated into secrets/)
+db/init/         schema, CHECK limits, seed tanks, per-service roles
+scripts/         init-secrets.mjs · up.sh · test-integration.sh
+src/shared/      zod schemas + limits used by worker, API and browser; fail-fast config
+src/sensor/      one simulated probe per container
+src/worker/      broker → Postgres, idempotent, notify on commit
+src/api/         Hono: REST + SSE, serves the built dashboard
+src/acl-check/   broker permission gate
+src/web/         vanilla TS + Vite dashboard, hand-built SVG sparklines, mapping page
+test/            vitest unit + integration tests
+docs/            analysis, AI disclosure, QA run sheet
+```

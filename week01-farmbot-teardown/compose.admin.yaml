@@ -1,0 +1,8 @@
+# Opt-in: opens the RabbitMQ management UI on http://127.0.0.1:15672 for
+# demos and debugging. Not part of the default stack, so the broker normally
+# has no host port at all.
+#   docker compose -f compose.yaml -f compose.admin.yaml up -d rabbitmq
+services:
+  rabbitmq:
+    ports: ["127.0.0.1:15672:15672"]
+    networks: [ingest, edge] # an internal-only network can't publish ports

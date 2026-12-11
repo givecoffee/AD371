@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
+  <meta name="description" content="How rootzone maps onto the FarmBot Web App architecture, and where it deliberately differs.">
+  <title>How it maps to FarmBot · rootzone</title>
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+  <a class="skip" href="#main">Skip to content</a>
+
+  <header class="masthead">
+    <div class="wrap masthead-row">
+      <a class="wordmark" href="/">
+        <img src="/favicon.svg" alt="" width="28" height="28">
+        <span>rootzone</span>
+      </a>
+      <nav aria-label="Main">
+        <a href="/">Reservoirs</a>
+        <a href="/mapping.html" aria-current="page">How it maps to FarmBot</a>
+      </nav>
+    </div>
+  </header>
+
+  <main id="main" class="wrap">
+    <section class="intro">
+      <div>
+        <p class="eyebrow">Architecture teardown</p>
+        <h1>How rootzone maps to FarmBot</h1>
+        <p class="lede">rootzone recreates one subsystem of the FarmBot Web App: devices report through a message broker, a background process stores what they send, and a browser shows it live. It's built for a real problem, remote hydroponic reservoirs at a family farm on a weak connection.</p>
+      </div>
+    </section>
+
+    <section class="prose" aria-labelledby="why">
+      <h2 id="why">Why this subsystem</h2>
+      <p>The tanks aren't somewhere I can check by walking over. If a reservoir's pH or nutrient strength drifts, or a probe stops reporting, I want to know before the plants show it. That's the part of FarmBot worth studying: how a device that only talks to a broker gets its data safely into a database and onto a screen.</p>
+      <p>Each claim about FarmBot below is checked against its source code and docs in the repo's <code>docs/ANALYSIS.md</code>, where it's marked verified, corrected or unverified.</p>
+    </section>
+
+    <section aria-labelledby="map">
+      <h2 id="map" class="section-title">Component by component</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="map">
+        <table class="map-table">
+          <thead>
+            <tr><th scope="col">Role</th><th scope="col">FarmBot Web App</th><th scope="col">rootzone</th><th scope="col">Same or different, and why</th></tr>
+          </thead>
+          <tbody>
+            <tr><td>Device</td><td>FarmBot OS on a Raspberry Pi. Real-time traffic goes through the broker, but it also calls the REST API to sync sequences and designs.</td><td>One sensor container per tank, broker only</td><td><strong>Narrower.</strong> rootzone devices have no configuration to download yet, so they never touch the API or the database.</td></tr>
+            <tr><td>Broker</td><td>RabbitMQ</td><td>RabbitMQ with the MQTT plugin</td><td>Same broker. Devices speak MQTT, the worker speaks AMQP.</td></tr>
+            <tr><td>Device auth</td><td>The broker password is the device's JWT. RabbitMQ asks a Rails controller (an HTTP auth backend) about every login and topic. Logins are rate-limited in Valkey.</td><td>Static per-device broker users with topic permissions in RabbitMQ</td><td><strong>Simpler, same rule:</strong> a tank can publish only on its own topic. The trade-off: rotating a leaked password is manual, and there's no login rate limit.</td></tr>
+            <tr><td>Processing</td><td>Rails workers from one image: <code>delayed_job</code> (jobs in Postgres) and <code>rabbit_jobs</code> (telemetry and log consumers)</td><td>A small worker that consumes a durable queue</td><td>Narrower on purpose. Manual ack, idempotent insert, and a dead-letter queue after 5 failed tries.</td></tr>
+            <tr><td>Storage</td><td>PostgreSQL 17</td><td>PostgreSQL</td><td>Same. CHECK constraints enforce physical limits, and each service has its own role.</td></tr>
+            <tr><td>Browser updates</td><td>The browser connects to the broker (MQTT over WebSockets)</td><td>Server-Sent Events from the API</td><td><strong>Different.</strong> The browser never holds broker credentials, and it only sees data that's already committed. It's read-only, which is all a viewer needs.</td></tr>
+            <tr><td>Commands to devices</td><td>Yes: the app sends commands to the robot</td><td>Not yet</td><td><strong>Deliberately deferred.</strong> Automatic watering and dosing need commands, which bring retries, timeouts, safe defaults and who may trigger them. That's planned with RBAC (Week 02) and async jobs (Week 06).</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section class="prose" aria-labelledby="tradeoffs">
+      <h2 id="tradeoffs">Trade-offs I chose</h2>
+      <ul>
+        <li><strong>Rejected readings are kept, not dropped.</strong> Cheap probes and flaky links produce garbage. Storing it, truncated, makes a failing probe visible.</li>
+        <li><strong>Silence is an alert.</strong> A tank with no data for 30 seconds turns amber. At a remote site, a quiet sensor is the most dangerous state, because it looks like nothing is wrong.</li>
+        <li><strong>The device's word isn't trusted.</strong> The tank id comes from the topic the broker authorized, not the message body. A message claiming to be another tank is rejected as a spoof.</li>
+        <li><strong>Small surface.</strong> Six runtime libraries, no frontend framework, a hand-built chart, and one image for every service.</li>
+      </ul>
+    </section>
+  </main>
+
+  <footer class="wrap footer">
+    <p class="muted small">rootzone · AD371 Week 01 prototype.</p>
+  </footer>
+</body>
+</html>

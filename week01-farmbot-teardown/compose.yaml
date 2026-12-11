@@ -1,0 +1,144 @@
+# rootzone: device → broker → worker → Postgres → API (SSE) → dashboard
+#
+#   ingest network (internal): sensors, rabbitmq, worker
+#   data network   (internal): worker, postgres, api
+#   edge network:              api only (published on 127.0.0.1:8080)
+#
+# Sensors can't reach the database; the API can't reach the broker; only the
+# API has a host port. Every service gets only the secrets it uses.
+# Start with: sh scripts/up.sh   (tags images with the current git SHA)
+
+name: rootzone
+
+x-app: &app
+  image: rootzone:${GIT_SHA:-dev}
+  build: .
+  init: true
+  read_only: true
+  tmpfs: [/tmp]
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  restart: unless-stopped
+
+x-sensor: &sensor
+  <<: *app
+  command: ["node", "src/sensor/main.ts"]
+  networks: [ingest]
+  depends_on:
+    rabbitmq: { condition: service_healthy }
+
+services:
+  rabbitmq:
+    image: rabbitmq:4-management-alpine
+    hostname: rabbitmq # quorum-queue data is tied to the node name
+    volumes:
+      - rmqdata:/var/lib/rabbitmq
+      - ./broker/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro
+      - ./broker/enabled_plugins:/etc/rabbitmq/enabled_plugins:ro
+    secrets: [rmq_definitions]
+    networks: [ingest]
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "check_port_connectivity"]
+      interval: 10s
+      timeout: 10s
+      retries: 12
+      start_period: 20s
+    restart: unless-stopped
+
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: rootzone
+      POSTGRES_USER: postgres
+      POSTGRES_PASSWORD_FILE: /run/secrets/pg_superuser_password
+    # Role passwords are only read by db/init/02-roles.sh on first start.
+    secrets: [pg_superuser_password, pg_writer_password, pg_api_password]
+    volumes:
+      - pgdata:/var/lib/postgresql
+      - ./db/init:/docker-entrypoint-initdb.d:ro
+    networks: [data]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-d", "rootzone"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
+    restart: unless-stopped
+
+  worker:
+    <<: *app
+    command: ["node", "src/worker/main.ts"]
+    environment:
+      AMQP_HOST: rabbitmq
+      PGHOST: postgres
+      AMQP_PASSWORD_FILE: /run/secrets/rmq_worker_password
+      PG_PASSWORD_FILE: /run/secrets/pg_writer_password
+    secrets: [rmq_worker_password, pg_writer_password]
+    networks: [ingest, data]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+      postgres: { condition: service_healthy }
+
+  api:
+    <<: *app
+    command: ["node", "src/api/main.ts"]
+    environment:
+      PGHOST: postgres
+      PG_PASSWORD_FILE: /run/secrets/pg_api_password
+      HOST: 0.0.0.0
+      PORT: "8080"
+    secrets: [pg_api_password]
+    ports: ["127.0.0.1:8080:8080"]
+    networks: [data, edge]
+    depends_on:
+      postgres: { condition: service_healthy }
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8080/healthz"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
+  sensor-tank-a:
+    <<: *sensor
+    environment: { DEVICE_ID: tank-a, MQTT_URL: "mqtt://rabbitmq:1883", DEVICE_PASSWORD_FILE: /run/secrets/device_tank-a_password }
+    secrets: [device_tank-a_password]
+
+  sensor-tank-b:
+    <<: *sensor
+    environment: { DEVICE_ID: tank-b, MQTT_URL: "mqtt://rabbitmq:1883", DEVICE_PASSWORD_FILE: /run/secrets/device_tank-b_password }
+    secrets: [device_tank-b_password]
+
+  sensor-tank-c:
+    <<: *sensor
+    environment: { DEVICE_ID: tank-c, MQTT_URL: "mqtt://rabbitmq:1883", DEVICE_PASSWORD_FILE: /run/secrets/device_tank-c_password }
+    secrets: [device_tank-c_password]
+
+  # Build step 1 gate: docker compose --profile check run --rm acl-check
+  acl-check:
+    <<: *app
+    profiles: [check]
+    restart: "no"
+    command: ["node", "src/acl-check/main.ts"]
+    environment: { MQTT_URL: "mqtt://rabbitmq:1883", DEVICE_PASSWORD_FILE: /run/secrets/device_tank-a_password }
+    secrets: [device_tank-a_password]
+    networks: [ingest]
+    depends_on:
+      rabbitmq: { condition: service_healthy }
+
+networks:
+  ingest: { internal: true }
+  data: { internal: true }
+  edge: {}
+
+volumes:
+  rmqdata:
+  pgdata:
+
+secrets:
+  rmq_definitions: { file: ./secrets/rmq_definitions.json }
+  pg_superuser_password: { file: ./secrets/pg_superuser_password }
+  pg_writer_password: { file: ./secrets/pg_writer_password }
+  pg_api_password: { file: ./secrets/pg_api_password }
+  rmq_worker_password: { file: ./secrets/rmq_worker_password }
+  device_tank-a_password: { file: ./secrets/device_tank-a_password }
+  device_tank-b_password: { file: ./secrets/device_tank-b_password }
+  device_tank-c_password: { file: ./secrets/device_tank-c_password }
