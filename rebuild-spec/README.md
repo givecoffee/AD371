@@ -20,6 +20,8 @@ My documents:
 - **Decision log**: no hosted backend, a VPS behind Cloudflare, a modular monolith plus a worker, local-first sync, and the hardening layers (Cloudflare, host firewall, `edge`/`app`/`data` networks with `data` internal, non-root read-only containers with all capabilities dropped and no new privileges, memory limits, Docker secrets, pinned images, no published ports).
 - **Stack (ADR-007)**: TypeScript 6 strict on Node 26, pnpm workspaces, React 19 and Vite 8, Hono 4 with a typed client, zod at every boundary, Postgres 18 with Kysely and hand-written SQL migrations, my own Argon2id sessions, RabbitMQ and a worker, Valkey as the cache, Cloudflare Tunnel to Caddy to API replicas, pino, prom-client, Prometheus, Grafana and Alertmanager with correlation IDs, Vitest, Playwright and k6, GitHub Actions pinned to SHAs with gitleaks.
 - **rootzone project context**: the device pipeline and the reasons for it.
+- **[ff-prototype](https://github.com/givecoffee/ff-prototype)** (March 2026): my first FirstFrost front end: outdoor and indoor or hydroponic spaces, frost states by icon, label and color, a grow notebook, accessibility settings, and Open-Meteo for weather.
+- **[firstfrostmvp](https://github.com/givecoffee/firstfrostmvp)** (June 2026): my first backend, on Postgres: spaces, plants, logs and tasks with UUID keys, `NUMERIC` and `TIMESTAMPTZ`, append-only logs, triggers and owner-only access.
 
 For the FirstFrost stages there are also standalone [rebuild prompts](../rebuild-prompts/), one per feature, written from the same documents; the source is FirstFrost [`docs/REBUILD-PROMPTS.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/REBUILD-PROMPTS.md).
 
@@ -175,7 +177,7 @@ My backend brief models the garden as spaces → plants → logs, with tasks. Th
 **Goal:** a 7-day frost forecast per garden, cached and shared across replicas, and API replicas that scale with load. **[mine: ADR-007 for Valkey as the weather cache]**
 
 1. A garden's location is optional and coarse: rounded to 0.1° in the browser and again by the API, stored as `numeric(3,1)` and `numeric(4,1)` with a CHECK that both or neither are set (migration `0005`). A precise address is never stored or sent. **[mine: rootzone project context for coarse location; kept: ADR-013 for 0.1°]**
-2. Forecast source: Open-Meteo's daily minimum temperature for 7 days, in the location's time zone, validated with zod. **[mine: earlier FirstFrost prototype]**
+2. Forecast source: Open-Meteo's daily minimum temperature for 7 days, in the location's time zone, validated with zod. **[mine: [ff-prototype](https://github.com/givecoffee/ff-prototype)]**
 3. Valkey as a shared cache-aside store: key `forecast:v1:{lat}:{lon}`, TTL 900 seconds plus up to 10% jitter, `X-Cache: HIT`, `MISS` or `BYPASS`, and a `Server-Timing` header. No persistence, `maxmemory 64mb`, `allkeys-lru`. **[mine: ADR-007; kept: ADR-013 for the details]**
 4. Valkey ACL: `default` off; `ff_app` may only `GET`, `SET`, `PING` and `CLIENT SETNAME` on `forecast:*`; `ff_admin` for health checks. **[mine: least privilege; kept: ADR-013 for the exact commands]**
 5. Single flight per replica, a 150 ms command timeout, and fail open: when Valkey is down the API answers from the source. When the source is down, 503 with a plain message. **[kept: ADR-013]**

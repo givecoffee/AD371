@@ -88,6 +88,16 @@ Prometheus, Grafana and Alertmanager with correlation IDs, Vitest,
 Playwright and k6, GitHub Actions pinned to SHAs with gitleaks.</li>
 <li><strong>rootzone project context</strong>: the device pipeline and
 the reasons for it.</li>
+<li><strong><a
+href="https://github.com/givecoffee/ff-prototype">ff-prototype</a></strong>
+(March 2026): my first FirstFrost front end: outdoor and indoor or
+hydroponic spaces, frost states by icon, label and color, a grow
+notebook, accessibility settings, and Open-Meteo for weather.</li>
+<li><strong><a
+href="https://github.com/givecoffee/firstfrostmvp">firstfrostmvp</a></strong>
+(June 2026): my first backend, on Postgres: spaces, plants, logs and
+tasks with UUID keys, <code>NUMERIC</code> and <code>TIMESTAMPTZ</code>,
+append-only logs, triggers and owner-only access.</li>
 </ul>
 <p>For the FirstFrost stages there are also standalone <a
 href="../rebuild-prompts/">rebuild prompts</a>, one per feature, written
@@ -493,8 +503,8 @@ browser and again by the API, stored as <code>numeric(3,1)</code> and
 sent. <strong>[mine: rootzone project context for coarse location; kept:
 ADR-013 for 0.1°]</strong></li>
 <li>Forecast source: Open-Meteo's daily minimum temperature for 7 days,
-in the location's time zone, validated with zod. <strong>[mine: earlier
-FirstFrost prototype]</strong></li>
+in the location's time zone, validated with zod. <strong>[mine: <a
+href="https://github.com/givecoffee/ff-prototype">ff-prototype</a>]</strong></li>
 <li>Valkey as a shared cache-aside store: key
 <code>forecast:v1:{lat}:{lon}</code>, TTL 900 seconds plus up to 10%
 jitter, <code>X-Cache: HIT</code>, <code>MISS</code> or
