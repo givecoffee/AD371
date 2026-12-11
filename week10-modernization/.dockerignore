@@ -1,0 +1,8 @@
+node_modules
+secrets
+test
+dashboard
+gateway
+db
+scripts
+*.md
