@@ -1,0 +1,317 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>rootzone — remote reservoir monitoring</title>
+<meta name="description" content="rootzone: a device-to-dashboard pipeline for hydroponic reservoirs, built by studying FarmBot's web app architecture. AD371 Week 01 prototype.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 01 · Architectural analysis &amp; prototype</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Hydroponic reservoir monitoring</p>
+    <h1>rootzone</h1>
+    <p class="lede">Knowing a reservoir has drifted, or that a sensor went quiet, before the plants show it.</p>
+    <div class="actions">
+      <!-- LINKS: the repo folder and docs resolve once week01-farmbot-teardown/ is pushed. -->
+      <a class="btn primary" href="https://github.com/givecoffee/AD371/tree/main/week01-farmbot-teardown">View the source</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week01-farmbot-teardown/README.md">README &amp; setup</a>
+      <!-- VIDEO: replace href, remove aria-disabled, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#run" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 01 prototype. The full stack runs locally with Docker Compose; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="problem-h">
+    <div class="wrap grid">
+      <h2 id="problem-h">The problem</h2>
+      <div class="prose">
+        <p>A family farm runs hydroponic reservoirs on a weak internet connection, and the person watching them usually isn't on site. pH, nutrient strength (EC) and water temperature can drift for hours before plants show damage.</p>
+        <p>The most dangerous state isn't an alarm. It's silence: a sensor that stopped reporting looks exactly like nothing being wrong. rootzone is built around that failure.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="arch-h">
+    <div class="wrap grid">
+      <h2 id="arch-h">Architecture</h2>
+      <figure>
+        <div class="diagram">
+          <svg viewBox="0 0 868 300" role="img" aria-labelledby="dia-title dia-desc">
+            <title id="dia-title">rootzone data flow</title>
+            <desc id="dia-desc">Three tank sensors publish over MQTT to RabbitMQ. A worker consumes readings, inserts them into Postgres and sends a notification in the same transaction. The API listens for notifications and streams them to the dashboard over server-sent events. Messages that fail five deliveries go to a dead-letter queue.</desc>
+            <defs>
+              <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse"><path class="arrowhead" d="M0 0L10 5L0 10z"/></marker>
+            </defs>
+
+            <!-- wires -->
+            <path class="wire" d="M154 80 C184 80 184 120 214 120" marker-end="url(#ah)"/>
+            <path class="wire" d="M154 120 H214" marker-end="url(#ah)"/>
+            <path class="wire" d="M154 160 C184 160 184 120 214 120" marker-end="url(#ah)"/>
+            <path class="wire" d="M384 120 H444" marker-end="url(#ah)"/>
+            <path class="wire" d="M614 120 H674" marker-end="url(#ah)"/>
+            <path class="wire" d="M759 148 V220" marker-end="url(#ah)"/>
+            <path class="wire" d="M674 238 H614" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M614 262 H674" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M299 148 V220" marker-end="url(#ah)"/>
+
+            <!-- moving readings: drawn under the boxes, so they pass through each stage -->
+            <circle class="dot" r="4"><animateMotion dur="6s" repeatCount="indefinite" path="M154 80 C184 80 184 120 214 120 L759 120 L759 248 L529 248"/></circle>
+            <circle class="dot" r="4"><animateMotion dur="6s" begin="-4s" repeatCount="indefinite" path="M154 120 L759 120 L759 248 L529 248"/></circle>
+            <circle class="dot" r="4"><animateMotion dur="6s" begin="-2s" repeatCount="indefinite" path="M154 160 C184 160 184 120 214 120 L759 120 L759 248 L529 248"/></circle>
+
+            <!-- wire labels -->
+            <text class="t-wire" x="160" y="54">MQTT 5 · QoS 1</text>
+            <text class="t-wire" x="414" y="110" text-anchor="middle">AMQP</text>
+            <text class="t-wire" x="644" y="110" text-anchor="middle">SQL</text>
+            <text class="t-wire" x="768" y="190">NOTIFY</text>
+            <text class="t-wire" x="644" y="230" text-anchor="middle">SSE</text>
+            <text class="t-wire" x="644" y="284" text-anchor="middle">REST</text>
+            <text class="t-wire" x="308" y="190">after 5 tries</text>
+
+            <!-- sensors -->
+            <rect class="bx" x="24" y="64" width="130" height="32" rx="7"/>
+            <text class="t-name" x="89" y="85" text-anchor="middle">tank-a</text>
+            <rect class="bx" x="24" y="104" width="130" height="32" rx="7"/>
+            <text class="t-name" x="89" y="125" text-anchor="middle">tank-b</text>
+            <rect class="bx" x="24" y="144" width="130" height="32" rx="7"/>
+            <text class="t-name" x="89" y="165" text-anchor="middle">tank-c</text>
+
+            <!-- broker -->
+            <rect class="bx key" x="214" y="92" width="170" height="56" rx="8"/>
+            <text class="t-name" x="299" y="116" text-anchor="middle">RabbitMQ</text>
+            <text class="t-sub" x="299" y="134" text-anchor="middle">per-device topic ACLs</text>
+
+            <!-- worker -->
+            <rect class="bx" x="444" y="92" width="170" height="56" rx="8"/>
+            <text class="t-name" x="529" y="116" text-anchor="middle">Worker</text>
+            <text class="t-sub" x="529" y="134" text-anchor="middle">manual ack · idempotent</text>
+
+            <!-- postgres -->
+            <rect class="bx" x="674" y="92" width="170" height="56" rx="8"/>
+            <text class="t-name" x="759" y="116" text-anchor="middle">Postgres</text>
+            <text class="t-sub" x="759" y="134" text-anchor="middle">insert + notify, one txn</text>
+
+            <!-- dlq -->
+            <rect class="bx" x="214" y="220" width="170" height="56" rx="8"/>
+            <text class="t-name" x="299" y="244" text-anchor="middle">Dead-letter queue</text>
+            <text class="t-sub" x="299" y="262" text-anchor="middle">kept, not dropped</text>
+
+            <!-- dashboard -->
+            <rect class="bx" x="444" y="220" width="170" height="56" rx="8"/>
+            <text class="t-name" x="529" y="244" text-anchor="middle">Dashboard</text>
+            <text class="t-sub" x="529" y="262" text-anchor="middle">stale after 30 s</text>
+
+            <!-- api -->
+            <rect class="bx" x="674" y="220" width="170" height="56" rx="8"/>
+            <text class="t-name" x="759" y="244" text-anchor="middle">Hono API</text>
+            <text class="t-sub" x="759" y="262" text-anchor="middle">REST + SSE</text>
+          </svg>
+        </div>
+        <figcaption>Three Docker networks: sensors, broker and worker on <code>ingest</code>; Postgres on <code>data</code>; only the API on <code>edge</code>. The browser never talks to the broker.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="farmbot-h">
+    <div class="wrap grid">
+      <h2 id="farmbot-h">Learning from FarmBot</h2>
+      <div>
+        <div class="prose"><p>rootzone started as a teardown of <a href="https://github.com/FarmBot/Farmbot-Web-App">FarmBot's web app</a>: a Rails monolith that runs as several process types and uses RabbitMQ for real-time messages between users and devices. rootzone keeps that shape and changes who is trusted.</p></div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th scope="col">Concern</th><th scope="col">FarmBot web app</th><th scope="col">rootzone</th></tr></thead>
+            <tbody>
+              <tr><td>Shape</td><td>One codebase, several process types</td><td>Same idea: one image for sensor, worker and API</td></tr>
+              <tr><td>Real-time path</td><td>RabbitMQ over AMQP, MQTT and WebSockets</td><td>RabbitMQ for devices only; browsers get SSE from the API</td></tr>
+              <tr><td>Device identity</td><td>Token-based broker login with custom auth plugins</td><td>One broker user per device, allowed only its own topic</td></tr>
+              <tr><td>Storage</td><td>Postgres, plus Valkey</td><td>Postgres with two least-privilege roles</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="decisions-h">
+    <div class="wrap grid">
+      <h2 id="decisions-h">Design decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>A stolen sensor can't fake another tank</h3><p class="why">Each device has its own broker user that may publish only to <code>rootzone.&lt;id&gt;.readings</code>. The worker also rejects readings whose body disagrees with the routing key.</p></li>
+        <li><span class="num">02</span><h3>Each reading is stored exactly once</h3><p class="why">On a bad link, messages get redelivered. Manual acks after commit plus <code>ON CONFLICT DO NOTHING</code> make a duplicate harmless.</p></li>
+        <li><span class="num">03</span><h3>Bad data is kept, not hidden</h3><p class="why">Malformed readings go to a rejected log, and messages that fail five times go to a dead-letter queue, so a failing probe stays visible.</p></li>
+        <li><span class="num">04</span><h3>No phantom updates</h3><p class="why">The notification fires inside the insert transaction, so the dashboard can never show a reading that didn't save.</p></li>
+        <li><span class="num">05</span><h3>Silence is an alert</h3><p class="why">A tank with no reading for 30 seconds is marked stale. At a remote site, a quiet sensor is the riskiest state.</p></li>
+        <li><span class="num">06</span><h3>Small attack surface</h3><p class="why">Containers run non-root and read-only with all capabilities dropped. Only the API sits on the edge network.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section aria-labelledby="run-h" id="run">
+    <div class="wrap grid">
+      <h2 id="run-h">Run it locally</h2>
+      <div>
+        <pre><code><span class="c"># needs Docker with Compose v2</span>
+git clone https://github.com/givecoffee/AD371.git
+cd AD371/week01-farmbot-teardown
+docker compose up --build -d
+docker compose --profile check run --rm acl-check</code></pre>
+        <div class="prose" style="margin-top:20px"><p>Full setup, environment variables, tests and teardown are in the <a href="https://github.com/givecoffee/AD371/blob/main/week01-farmbot-teardown/README.md">README</a>.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, verified by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after Part A verification is finished. -->
+        <p>An AI assistant drafted the first architecture breakdown and scaffolded the prototype. Its claims about FarmBot are checked against FarmBot's own source and docs, and the generated code is tested against a real Postgres database.</p>
+        <p>The prompts, the initial output and what was corrected are in the <a href="https://github.com/givecoffee/AD371/blob/main/week01-farmbot-teardown/docs/AI-DISCLOSURE.md">AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>rootzone · AD371 Week 01</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
