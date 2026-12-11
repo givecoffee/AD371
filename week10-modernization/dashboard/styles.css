@@ -1,0 +1,481 @@
+/* Farm stand gateway dashboard. Same tokens as the AD371 site. */
+:root {
+  --paper: #f4f1ea;
+  --paper-2: #ebe6db;
+  --card: #fbfaf6;
+  --ink: #1b1f1c;
+  --ink-2: #4a524d;
+  --rule: #cfc8b8;
+  --moss: #1f3a2e;
+  --moss-2: #2f5a45;
+  --signal: #b5651d;
+  /* Okabe-Ito: readable for the common kinds of colour blindness. */
+  --legacy: #e69f00;
+  --modern: #009e73;
+  --failed: #d55e00;
+  --serif: "Iowan Old Style", Charter, "Bitstream Charter", Cambria, Georgia, serif;
+  --sans: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --mono: ui-monospace, "SF Mono", Menlo, Consolas, monospace;
+  color-scheme: light dark;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --paper: #121513;
+    --paper-2: #1a1e1b;
+    --card: #181c19;
+    --ink: #e9e4d8;
+    --ink-2: #b3ad9f;
+    --rule: #333a35;
+    --moss: #8fc2a4;
+    --moss-2: #a9d4ba;
+    --signal: #e0a05e;
+  }
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+}
+
+body {
+  margin: 0;
+  background: var(--paper);
+  color: var(--ink);
+  font: 16px/1.55 var(--sans);
+}
+
+.wrap {
+  width: min(1180px, 100% - 2.5rem);
+  margin-inline: auto;
+}
+
+.skip {
+  position: absolute;
+  left: -999px;
+}
+.skip:focus {
+  left: 1rem;
+  top: 1rem;
+  background: var(--ink);
+  color: var(--paper);
+  padding: 0.5rem 0.75rem;
+  z-index: 10;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+code,
+pre {
+  font-family: var(--mono);
+  font-size: 0.9em;
+}
+
+h1,
+h2 {
+  font-family: var(--serif);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+}
+
+h2 {
+  font-size: 1.15rem;
+  margin-bottom: 0.75rem;
+}
+
+/* Header */
+.top {
+  border-bottom: 1px solid var(--rule);
+}
+.top-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 0.5rem 1.5rem;
+  padding-block: 0.9rem;
+}
+.brand {
+  margin: 0;
+  font-family: var(--serif);
+  font-weight: 600;
+  color: var(--moss);
+}
+.origin {
+  margin: 0;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+
+main {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  grid-template-areas:
+    "intro intro"
+    "routes controls"
+    "stats stats"
+    "log log"
+    "detail detail";
+  gap: 2rem 2.5rem;
+  padding-block: 2.5rem 3rem;
+}
+.intro {
+  grid-area: intro;
+}
+.routes {
+  grid-area: routes;
+}
+.controls {
+  grid-area: controls;
+}
+.stats {
+  grid-area: stats;
+}
+.log {
+  grid-area: log;
+}
+.detail {
+  grid-area: detail;
+}
+
+.eyebrow {
+  margin: 0 0 0.4rem;
+  font-size: 0.8rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+h1 {
+  font-size: clamp(2rem, 4vw, 3rem);
+  line-height: 1.1;
+}
+.lede {
+  max-width: 62ch;
+  color: var(--ink-2);
+  margin: 0.75rem 0 0;
+}
+
+/* Route ownership */
+.route-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--rule);
+}
+.route-list li {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 1rem;
+  padding: 0.65rem 0;
+  border-bottom: 1px solid var(--rule);
+}
+
+/* Served-by badge: colour, shape and words all say the same thing. */
+.owner {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.owner::before {
+  content: "";
+  width: 0.7rem;
+  height: 0.7rem;
+  flex: none;
+  background: var(--rule);
+  border-radius: 2px;
+}
+.owner[data-owner="legacy"]::before,
+.stat.legacy .mark {
+  background: var(--legacy);
+  border-radius: 1px;
+}
+.owner[data-owner="modern"]::before,
+.stat.modern .mark {
+  background: var(--modern);
+  border-radius: 50%;
+}
+.owner[data-owner="failed"]::before,
+.stat.failed .mark {
+  background: var(--failed);
+  border-radius: 0;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.owner[data-owner="unknown"] {
+  color: var(--ink-2);
+  font-weight: 400;
+}
+
+/* Controls */
+.buttons {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+.buttons.secondary {
+  margin-top: 0.9rem;
+  align-items: center;
+}
+button {
+  font: inherit;
+  font-size: 0.9rem;
+  min-height: 2.5rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--rule);
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  cursor: pointer;
+}
+button:hover {
+  border-color: var(--moss-2);
+}
+button.primary {
+  background: var(--moss);
+  border-color: var(--moss);
+  color: var(--paper);
+}
+button:focus-visible,
+input:focus-visible,
+tr:focus-visible,
+pre:focus-visible {
+  outline: 2px solid var(--signal);
+  outline-offset: 2px;
+}
+.hint {
+  color: var(--ink-2);
+  font-size: 0.8rem;
+}
+button.primary .hint {
+  color: inherit;
+}
+.watch {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.9rem;
+  min-height: 2.5rem;
+  padding-inline: 0.25rem;
+}
+.watch input {
+  width: 1.1rem;
+  height: 1.1rem;
+  accent-color: var(--moss);
+}
+
+/* Totals */
+.stats {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1rem;
+}
+.stat {
+  display: grid;
+  gap: 0.15rem;
+  padding: 1rem 1.1rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+}
+.stat-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.85rem;
+  color: var(--ink-2);
+}
+.mark {
+  width: 0.7rem;
+  height: 0.7rem;
+  display: inline-block;
+}
+.stat-value {
+  font-family: var(--serif);
+  font-size: 2.2rem;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.stat-sub {
+  font-size: 0.85rem;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Request log */
+.empty {
+  color: var(--ink-2);
+  margin: 0;
+}
+table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.9rem;
+  font-variant-numeric: tabular-nums;
+}
+th {
+  text-align: left;
+  font-weight: 600;
+  color: var(--ink-2);
+  font-size: 0.8rem;
+  border-bottom: 1px solid var(--rule);
+  padding: 0.4rem 0.6rem;
+}
+td {
+  border-bottom: 1px solid var(--rule);
+  padding: 0.55rem 0.6rem;
+  vertical-align: middle;
+}
+tbody tr {
+  cursor: pointer;
+}
+tbody tr:hover,
+tbody tr[aria-selected="true"] {
+  background: var(--paper-2);
+}
+.status-bad {
+  color: var(--failed);
+  font-weight: 600;
+}
+.latency {
+  display: flex;
+  align-items: center;
+  gap: 0.6rem;
+  min-width: 10rem;
+}
+.bar {
+  height: 0.45rem;
+  flex: 1;
+  background: var(--paper-2);
+  border-radius: 99px;
+  overflow: hidden;
+}
+.bar span {
+  display: block;
+  height: 100%;
+  background: var(--ink-2);
+  border-radius: inherit;
+}
+tr[data-owner="legacy"] .bar span {
+  background: var(--legacy);
+}
+tr[data-owner="modern"] .bar span {
+  background: var(--modern);
+}
+tr[data-owner="failed"] .bar span {
+  background: var(--failed);
+}
+.ms {
+  width: 4.5rem;
+  text-align: right;
+}
+
+/* Detail */
+.detail-meta {
+  margin: 0 0 0.6rem;
+  color: var(--ink-2);
+  font-size: 0.9rem;
+}
+pre {
+  margin: 0;
+  max-height: 24rem;
+  overflow: auto;
+  padding: 1rem;
+  background: var(--card);
+  border: 1px solid var(--rule);
+  border-radius: 8px;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+pre:empty {
+  display: none;
+}
+
+.foot {
+  border-top: 1px solid var(--rule);
+  padding-block: 1.25rem 2rem;
+  color: var(--ink-2);
+  font-size: 0.85rem;
+}
+
+@media (max-width: 760px) {
+  main {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "intro"
+      "controls"
+      "routes"
+      "stats"
+      "log"
+      "detail";
+    gap: 1.75rem;
+    padding-block: 1.75rem 2rem;
+  }
+  .stats {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .stat {
+    grid-template-columns: 1fr auto;
+    align-items: center;
+  }
+  .stat-value {
+    grid-row: span 2;
+    grid-column: 2;
+    font-size: 1.8rem;
+  }
+  .buttons button {
+    flex: 1 1 calc(50% - 0.5rem);
+  }
+  /* Table rows become cards. */
+  thead {
+    display: none;
+  }
+  table,
+  tbody,
+  tr,
+  td {
+    display: block;
+  }
+  tbody tr {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 0.25rem 0.75rem;
+    padding: 0.75rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+  td {
+    border: 0;
+    padding: 0;
+  }
+  td.req {
+    grid-column: 1 / -1;
+    font-family: var(--mono);
+  }
+  td.time {
+    color: var(--ink-2);
+  }
+  td.lat {
+    grid-column: 1 / -1;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .bar span {
+    transition: width 160ms ease-out;
+  }
+}
