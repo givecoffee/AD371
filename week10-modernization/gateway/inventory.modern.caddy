@@ -1,0 +1,7 @@
+# Inventory is served by the modern inventory service (copied into routes.d/ by
+# scripts/cutover.sh modern).
+handle /api/inventory* {
+	reverse_proxy inventory:3000 {
+		import upstream_defaults
+	}
+}

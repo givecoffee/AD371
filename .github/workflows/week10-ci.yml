@@ -1,0 +1,61 @@
+# Checks the Week 10 Strangler Fig prototype on every pull request that touches it:
+# formatting, types and unit tests, then the whole stack in Docker with the QA script
+# (routing, data sync, cutover under load, fault isolation and rollback).
+name: Week 10 strangler fig
+
+on:
+  pull_request:
+    paths: ["week10-modernization/**", ".github/workflows/week10-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["week10-modernization/**", ".github/workflows/week10-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: week10-modernization
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: week10-modernization/package.json
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version-file: week10-modernization/.nvmrc
+          cache: pnpm
+          cache-dependency-path: week10-modernization/pnpm-lock.yaml
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm format:check
+      - run: pnpm typecheck
+      - run: pnpm test
+
+  stack:
+    runs-on: ubuntu-latest
+    needs: check
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: week10-modernization
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Make throwaway database passwords
+        run: sh scripts/init-secrets.sh
+      - name: Build and start the stack
+        run: docker compose up -d --build --wait --wait-timeout 180
+      - name: Run the QA checks
+        run: sh scripts/strangler-qa.sh
+      - name: Show service logs
+        if: failure()
+        run: docker compose logs --no-color --tail 80
+      - name: Stop the stack
+        if: always()
+        run: docker compose down -v
