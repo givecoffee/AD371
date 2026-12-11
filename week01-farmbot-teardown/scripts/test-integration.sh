@@ -4,6 +4,10 @@
 # removed afterwards. Needs Docker and ./secrets (npm run secrets).
 set -eu
 cd "$(dirname "$0")/.."
+# Git Bash / MSYS on Windows: give Docker a Windows path (C:/...) and stop the
+# shell rewriting container paths like /run/secrets. Both are no-ops on macOS/Linux.
+export MSYS_NO_PATHCONV=1
+HOSTDIR=$(pwd -W 2>/dev/null || pwd)
 [ -f secrets/pg_superuser_password ] || node scripts/init-secrets.mjs
 
 NAME=rootzone-test-db
@@ -12,10 +16,10 @@ docker rm -f "$NAME" >/dev/null 2>&1 || true
 docker run -d --name "$NAME" -p 127.0.0.1:$PORT:5432 \
   -e POSTGRES_DB=rootzone -e POSTGRES_USER=postgres \
   -e POSTGRES_PASSWORD_FILE=/run/secrets/pg_superuser_password \
-  -v "$PWD/secrets/pg_superuser_password:/run/secrets/pg_superuser_password:ro" \
-  -v "$PWD/secrets/pg_writer_password:/run/secrets/pg_writer_password:ro" \
-  -v "$PWD/secrets/pg_api_password:/run/secrets/pg_api_password:ro" \
-  -v "$PWD/db/init:/docker-entrypoint-initdb.d:ro" \
+  -v "$HOSTDIR/secrets/pg_superuser_password:/run/secrets/pg_superuser_password:ro" \
+  -v "$HOSTDIR/secrets/pg_writer_password:/run/secrets/pg_writer_password:ro" \
+  -v "$HOSTDIR/secrets/pg_api_password:/run/secrets/pg_api_password:ro" \
+  -v "$HOSTDIR/db/init:/docker-entrypoint-initdb.d:ro" \
   postgres:18-alpine >/dev/null
 trap 'docker rm -f "$NAME" >/dev/null 2>&1' EXIT
 
