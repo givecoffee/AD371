@@ -1,3 +1,4 @@
+import "./zod-config.ts"; // must stay the first import (see the file)
 import { LIMITS, METRICS, type Metric } from "../shared/readings.ts";
 import { rangeOf, statusOf, type Device, type Status } from "../shared/thresholds.ts";
 import { api, type DeviceRow, type Rejected } from "./api.ts";
