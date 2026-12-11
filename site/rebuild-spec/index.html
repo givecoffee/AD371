@@ -1,0 +1,663 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Rebuild spec · FirstFrost and rootzone</title>
+<meta name="description" content="Step-by-step specification for rebuilding each stage of FirstFrost and rootzone from my design documents.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root { --paper:#f4f1ea; --ink:#1b1f1c; --ink-2:#4a524d; --rule:#cfc8b8; --signal:#b5651d;
+    --serif:"Iowan Old Style","Charter","Palatino Linotype",Palatino,Georgia,serif;
+    --sans:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    --mono:ui-monospace,"SF Mono","Cascadia Code","Roboto Mono",Menlo,Consolas,monospace; color-scheme: light dark; }
+  @media (prefers-color-scheme: dark) { :root { --paper:#121513; --ink:#e9e4d8; --ink-2:#a9b0aa; --rule:#333b36; --signal:#e0a05e; } }
+  * { box-sizing: border-box; }
+  body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.65 var(--sans); }
+  main { max-width: 760px; margin: 0 auto; padding: 88px 24px 64px; }
+  .eyebrow { font:13px/1.4 var(--mono); color:var(--ink-2); letter-spacing:.08em; text-transform:uppercase; margin:0 0 16px; }
+  h1 { font:400 clamp(36px,6vw,60px)/1.05 var(--serif); letter-spacing:-.02em; margin:0 0 32px; }
+  h2 { font:400 30px/1.2 var(--serif); margin:0 0 16px; padding-top:8px; scroll-margin-top:24px; }
+  hr { border:0; border-top:1px solid var(--rule); margin:56px 0 40px; }
+  p, ul, ol { margin:0 0 16px; }
+  li { margin:0 0 8px; }
+  ol { padding-left:28px; }
+  li::marker { font:13px var(--mono); color:var(--ink-2); }
+  strong { font-weight:600; }
+  code { font:14px/1.4 var(--mono); background:color-mix(in srgb, var(--rule) 35%, transparent); padding:1px 4px; border-radius:3px; overflow-wrap:anywhere; }
+  a { color:inherit; text-decoration-color:var(--signal); text-underline-offset:3px; }
+  a:hover { color:var(--signal); }
+  a:focus-visible { outline:2px solid var(--signal); outline-offset:4px; border-radius:3px; }
+  nav.toc { border-top:1px solid var(--rule); border-bottom:1px solid var(--rule); padding:16px 0; margin:0 0 40px; font:14px/1.9 var(--mono); }
+  nav.toc a { margin-right:14px; white-space:nowrap; }
+  footer { margin-top:56px; font:13px var(--mono); color:var(--ink-2); }
+</style>
+</head>
+<body>
+<main>
+  <p class="eyebrow">AD371 · Rebuild spec</p>
+<h1 id="firstfrost-and-rootzone-rebuild-spec">FirstFrost and rootzone:
+rebuild spec</h1>
+  <nav class="toc" aria-label="Weeks"><a href="#week-01">Wk 01</a><a href="#week-02">Wk 02</a><a href="#week-03">Wk 03</a><a href="#week-04">Wk 04</a><a href="#week-05">Wk 05</a><a href="#week-06">Wk 06</a><a href="#week-07">Wk 07</a><a href="#week-08">Wk 08</a><a href="#week-09">Wk 09</a><a href="#week-10">Wk 10</a></nav>
+<p>This is my specification for rebuilding each stage of FirstFrost and
+rootzone from scratch. It is not a record of the prompts I sent; those
+are in each week's AI disclosure. It is written so that a developer, or
+a coding agent, can follow it step by step and end up with the same
+system.</p>
+<p>The design comes from my FirstFrost documents. Each step names where
+it comes from:</p>
+<ul>
+<li><strong>[mine: document]</strong> means the step comes from one of
+my design documents, or from my own answer in a design chat.</li>
+<li><strong>[kept: ADR or log]</strong> means Claude proposed it while
+building, and I reviewed it and kept it. It is in the spec because the
+build uses it, not because my documents asked for it.</li>
+</ul>
+<p>My documents:</p>
+<ul>
+<li><strong>PRD and Design Spec</strong>: the product, who it is for,
+frost-date planning, the information architecture and the visual
+system.</li>
+<li><strong>Backend brief (v3)</strong> and <strong>Design
+Decisions</strong>: the data model and the principles behind it (data
+ownership, historical accuracy, security by default; UUID keys, delete
+rules, CHECK constraints, <code>TIMESTAMPTZ</code>, <code>NUMERIC</code>
+for measurements, append-only logs, triggers).</li>
+<li><strong>ARCHITECTURE (v2.0)</strong>: offline-first PWA, self-hosted
+behind Caddy and Cloudflare Tunnel with no exposed ports, Docker
+Compose, and the security rules (parameterized queries only,
+rate-limited auth routes from day one, no secrets in the repo, least
+privilege throughout).</li>
+<li><strong>Design Brief</strong>: marigold and teal, status shown by
+icon, shape and color together, 7:1 contrast for status text, 44 px
+touch targets.</li>
+<li><strong>Decision log</strong>: no hosted backend, a VPS behind
+Cloudflare, a modular monolith plus a worker, local-first sync, and the
+hardening layers (Cloudflare, host firewall,
+<code>edge</code>/<code>app</code>/<code>data</code> networks with
+<code>data</code> internal, non-root read-only containers with all
+capabilities dropped and no new privileges, memory limits, Docker
+secrets, pinned images, no published ports).</li>
+<li><strong>Stack (ADR-007)</strong>: TypeScript 6 strict on Node 26,
+pnpm workspaces, React 19 and Vite 8, Hono 4 with a typed client, zod at
+every boundary, Postgres 18 with Kysely and hand-written SQL migrations,
+my own Argon2id sessions, RabbitMQ and a worker, Valkey as the cache,
+Cloudflare Tunnel to Caddy to API replicas, pino, prom-client,
+Prometheus, Grafana and Alertmanager with correlation IDs, Vitest,
+Playwright and k6, GitHub Actions pinned to SHAs with gitleaks.</li>
+<li><strong>rootzone project context</strong>: the device pipeline and
+the reasons for it.</li>
+</ul>
+<p>Where ADR-007 replaced something in ARCHITECTURE v2.0 (Fastify and
+SQLite became Hono and Postgres), follow ADR-007.</p>
+<p>Rules for every stage:</p>
+<ol type="1">
+<li>Work on a branch per issue, named
+<code>type/&lt;issue&gt;-&lt;slug&gt;</code>. Keep branches after
+merging; dev updates link them.</li>
+<li>Every query is parameterized. Every request body, job and config
+value is validated with zod. <strong>[mine: ARCHITECTURE v2.0,
+ADR-007]</strong></li>
+<li>No secret is ever committed. Secrets are generated by a script into
+files and mounted as Docker secrets. <strong>[mine: ARCHITECTURE v2.0,
+decision log]</strong></li>
+<li>Every service gets its own least-privilege identity: database role,
+broker user, cache user. <strong>[mine: ARCHITECTURE v2.0]</strong></li>
+<li>Every container runs as non-root, with a read-only root filesystem,
+<code>cap_drop: [ALL]</code>, <code>no-new-privileges</code>, memory
+limits, and a base image pinned by digest. Only the edge publishes a
+port, on <code>127.0.0.1</code>. <strong>[mine: decision
+log]</strong></li>
+<li>CI must pass before merging: format, lint, type check, tests,
+gitleaks. <strong>[mine: ADR-007]</strong></li>
+<li>Each stage ends with an ADR for its decisions, a QA checklist with a
+way to reproduce each check, and an AI disclosure.</li>
+</ol>
+<hr />
+<h2 id="week-01">Week 01 · rootzone: device to dashboard</h2>
+<p><strong>Requirement this met:</strong> the course's FarmBot teardown
+and prototype. <strong>Goal:</strong> live pH, EC and water-temperature
+readings from remote hydroponic tanks at the family farm, shown in a
+browser, built by studying how the FarmBot Web App moves data from a
+device to a browser. <strong>[mine: rootzone project
+context]</strong></p>
+<ol type="1">
+<li>Read the FarmBot Web App's device-to-browser path and write
+<code>docs/ANALYSIS.md</code>: what it does, where it is fragile, and
+what I would change. Check every claim against FarmBot's own source and
+docs.</li>
+<li>Rebuild fresh rather than recover an old copy. Name it rootzone. Use
+Hono for the API. <strong>[mine: my answers in the design
+chat]</strong></li>
+<li>Shape: sensor → MQTT → RabbitMQ → worker → Postgres → API → browser.
+<strong>[mine: rootzone project context]</strong></li>
+<li>Postgres schema (<code>db/init/01-schema.sql</code>):
+<code>devices</code> (id, name, pH, EC and temperature target bands with
+CHECK constraints and min &lt; max), <code>readings</code> (the sensor's
+<code>reading_id</code> UUID as the primary key, device, measured and
+received times as <code>timestamptz</code>, values as
+<code>numeric</code> with CHECK constraints for the physical limits),
+<code>rejected_readings</code> (device, reason, a truncated raw
+excerpt). <strong>[mine: Design Decisions for numeric and timestamptz;
+rootzone project context for keeping rejected readings]</strong></li>
+<li>Database roles: a writer role for the worker that can only insert,
+and an API role that can read readings and edit thresholds only.
+<strong>[mine: least privilege, ARCHITECTURE v2.0]</strong> Grant the
+writer <code>SELECT (reading_id)</code> and nothing else, because
+<code>ON CONFLICT</code> needs it. <strong>[kept: Week 01 AI disclosure,
+problem 1]</strong></li>
+<li>RabbitMQ 4 with the MQTT plugin. One broker user per device, allowed
+to publish only on <code>rootzone.&lt;device-id&gt;.readings</code>; no
+<code>guest</code> user. <strong>[mine: rootzone project
+context]</strong></li>
+<li>A sensor simulator: three tanks publishing every 2 seconds, with
+about 3% deliberately bad messages (truncated JSON, impossible pH,
+missing fields, wrong types, a body that claims another device).
+<strong>[kept: rootzone README]</strong></li>
+<li>The worker: consume a durable quorum queue with manual acks; take
+the device's identity from the routing key, never the body; validate
+with zod; insert with <code>ON CONFLICT (reading_id) DO NOTHING</code>
+so a redelivery stores nothing twice; file bad messages as rejected,
+truncated and stripped of control characters. <strong>[mine: rootzone
+project context]</strong> Dead-letter after 5 failed deliveries.
+<strong>[kept: rootzone README]</strong></li>
+<li>In the same transaction as the insert, <code>NOTIFY</code> the API.
+<strong>[kept: rootzone README]</strong></li>
+<li>The API: <code>GET /api/devices</code>, threshold editing, and
+<code>GET /api/stream</code> as Server-Sent Events. The browser never
+talks to the broker. <strong>[mine: rootzone project context]</strong>
+Send a heartbeat every 15 seconds so Cloudflare's idle limit doesn't cut
+the stream. <strong>[kept: rootzone README]</strong></li>
+<li>The dashboard: live values, a sparkline per tank against its target
+band, a stale warning when a sensor goes quiet, out-of-range alerts, a
+threshold form, the rejected-readings log, and a mapping page from
+FarmBot's pieces to mine. <strong>[mine: rootzone project
+context]</strong> Vanilla TypeScript with Vite and hand-built SVG
+sparklines; stale after 30 seconds; shared zod schemas so the form shows
+the server's rules. <strong>[kept: rootzone README]</strong></li>
+<li>Leave actuation (pumps, dosing) out: read-only until access control
+(Week 02) and queued jobs with a dead-letter queue (Week 06) exist.
+<strong>[mine: rootzone project context]</strong></li>
+<li>Compose: separate internal <code>ingest</code> and <code>data</code>
+networks so sensors can't reach the database and the API can't reach the
+broker; only the API has a port, on <code>127.0.0.1</code>; per-service
+secrets; images tagged by git SHA. <strong>[mine: decision log for the
+hardening; kept: rootzone README for the two network
+names]</strong></li>
+</ol>
+<p><strong>Done when:</strong> the ACL check shows each device can
+publish only on its own topic; integration tests against real Postgres
+cover redelivery, spoofing, an unknown device and a database outage;
+Playwright passes at three widths with no console errors; and the
+dashboard shows a stale warning within 30 seconds of stopping a
+sensor.</p>
+<hr />
+<h2 id="week-02">Week 02 · FirstFrost: authentication and roles</h2>
+<p><strong>Requirement this met:</strong> authentication with role-based
+access. <strong>Goal:</strong> sign up, log in, log out, see who I am,
+and an admin role that can only be granted on the server. <strong>[mine:
+decision log, ADR-007]</strong></p>
+<ol type="1">
+<li>Scaffold the pnpm monorepo: <code>apps/api</code> (Hono),
+<code>apps/web</code> (React 19, Vite 8), <code>packages/core</code>
+(zod schemas and domain rules shared by both). TypeScript 6 strict. Node
+26 runs the API's <code>.ts</code> directly. <strong>[mine:
+ADR-007]</strong></li>
+<li>Postgres 18 in Compose on an internal network. Two roles:
+<code>ff_migrator</code> owns the tables and runs migrations;
+<code>ff_app</code> gets row access only, through default privileges.
+Passwords come from Docker secret files written by
+<code>scripts/init-secrets.sh</code>. <strong>[mine: ARCHITECTURE v2.0,
+decision log]</strong></li>
+<li>Kysely for queries and hand-written SQL migrations with a small
+runner, instead of Drizzle. <strong>[mine: my answer "go with kysely";
+ADR-006]</strong></li>
+<li>Migration <code>0001</code>: <code>users</code> (UUID key, lowercase
+email with a CHECK, <code>password_hash</code> that must start with
+<code>$argon2id$</code>, <code>role</code> in <code>user</code> or
+<code>admin</code>, <code>created_at</code>, <code>last_login_at</code>)
+and <code>sessions</code> (id is the SHA-256 hex of the cookie token,
+<code>user_id</code> with <code>ON DELETE CASCADE</code>,
+<code>expires_at</code>, indexes on both). <strong>[mine: backend brief
+for UUID keys, CHECKs and delete rules]</strong></li>
+<li>My own server-side sessions instead of an auth library: Argon2id for
+passwords, sessions stored in Postgres, an <code>httpOnly</code> cookie,
+same origin so there is no CORS and no token in local storage.
+<strong>[mine: ADR-005, ADR-007]</strong></li>
+<li>Session details: a random 256-bit token; Postgres stores only its
+SHA-256; <code>SameSite=Lax</code>, with <code>Secure</code> and the
+<code>__Host-</code> prefix in production; 30-day expiry, extended when
+less than 15 days remain; admins created only by a server-side
+<code>admin:promote</code> command. <strong>[kept: ADR-005
+details]</strong></li>
+<li>Rate-limit the auth routes from day one. <strong>[mine: ARCHITECTURE
+v2.0]</strong> Signup 10 an hour per client IP; login 30 per 15 minutes
+per IP and 10 per 15 minutes per email. <strong>[kept: Week 02
+build]</strong></li>
+<li>Routes: <code>POST /api/auth/register</code>,
+<code>POST /api/auth/login</code>, <code>GET /api/auth/session</code>,
+<code>POST /api/auth/logout</code>, and an admin-only route that returns
+403 for a normal user.</li>
+<li>Signup answers 409 when the email is already registered, so a person
+who forgot they signed up is told. <strong>[kept: ADR-008]</strong></li>
+<li>Migration <code>0002</code>: limit <code>ff_app</code> to updating
+only the columns it needs. <strong>[kept: Week 02 pre-check
+note]</strong> Errors are plain JSON 400s with no stack; source maps are
+hidden and not shipped. <strong>[kept: Week 02 pre-check
+notes]</strong></li>
+<li>The web app uses plain CSS and a small router until the auth slice
+is done, then Tailwind v4 on design tokens. <strong>[mine:
+ADR-004]</strong></li>
+<li>CI: format, lint, type check, unit tests, then integration tests
+against Postgres started from the same compose file and role script as
+local development; gitleaks; actions pinned to SHAs. <strong>[mine:
+ADR-007]</strong></li>
+</ol>
+<p><strong>Done when:</strong> one integration test per QA item passes
+against real Postgres: wrong password, unknown email, duplicate signup,
+expired session, logout invalidates the cookie, a user can't reach admin
+routes, <code>ff_app</code> can't alter tables or read anything it
+wasn't granted.</p>
+<hr />
+<h2 id="week-03">Week 03 · FirstFrost: network tiers and a load
+balancer</h2>
+<p><strong>Requirement this met:</strong> a multi-subnet network with a
+load balancer. <strong>Goal:</strong> the API runs as several replicas
+that publish no ports, behind one load balancer, with the database on a
+network nothing else can reach. <strong>[mine: decision log,
+ADR-007]</strong></p>
+<ol type="1">
+<li>Edge path: Cloudflare Tunnel → host Caddy → load balancer (Caddy) →
+API replicas. No inbound web ports on the server. <strong>[mine:
+ADR-007, ARCHITECTURE v2.0]</strong></li>
+<li>Three Compose networks: <code>edge</code> (the load balancer only),
+<code>app</code> (load balancer and API replicas, internal),
+<code>data</code> (API replicas, migrator and Postgres, internal).
+<strong>[mine: decision log]</strong></li>
+<li>Fixed subnets <code>172.31.10.0/24</code>,
+<code>172.31.20.0/24</code>, <code>172.31.30.0/24</code>, and Docker's
+isolated gateway mode on <code>app</code> and <code>data</code>, so the
+host has no address on them. <strong>[kept: ADR-009]</strong></li>
+<li>The load balancer publishes <code>127.0.0.1:8081</code> only. The
+API runs <code>${API_REPLICAS:-2}</code> replicas with no
+<code>ports</code>. <strong>[mine: decision log for no published ports;
+kept: ADR-009 for the port and count]</strong></li>
+<li>Caddy finds replicas with a <code>dynamic a</code> upstream
+refreshed every 2 seconds, round-robin, retries every 100 ms for up to 5
+seconds, a 1-second dial timeout, and passive health checks that bench a
+replica for 10 seconds after a failed dial or a 5xx. Only requests that
+never reached a replica are retried. <strong>[kept: ADR-009; my decision
+log had left active vs passive open]</strong></li>
+<li>The load balancer replaces <code>X-Forwarded-For</code> with the
+address it saw, and the API trusts that header only in this topology
+(<code>TRUST_PROXY_HEADER</code>). On the server it trusts
+<code>cf-connecting-ip</code>. <strong>[kept: ADR-009]</strong></li>
+<li>Harden the load balancer: runs as <code>nobody</code>, read-only
+root, <code>tmpfs</code> for Caddy's data and config, no admin API,
+<code>cap_drop: [ALL]</code> plus <code>NET_BIND_SERVICE</code>.
+<strong>[mine: decision log; kept: ADR-009 for the
+capability]</strong></li>
+<li>Sessions already live in Postgres, so no sticky sessions are needed.
+<strong>[mine: ADR-005]</strong></li>
+</ol>
+<p><strong>Done when:</strong> a QA script shows Postgres and the
+replicas are unreachable from the host and from the edge; scaling to 3
+replicas needs no config change; and 40 of 40 requests answer 200 while
+one replica is stopped or killed.</p>
+<hr />
+<h2 id="week-04">Week 04 · FirstFrost: production images and
+Compose</h2>
+<p><strong>Requirement this met:</strong> production containers and an
+orchestrator choice. <strong>Goal:</strong> small, hardened,
+reproducible images, scaled replicas, and a written choice between
+Compose and Kubernetes. <strong>[mine: decision log]</strong></p>
+<ol type="1">
+<li>Multi-stage Dockerfiles, a non-root user, a read-only root
+filesystem, <code>cap_drop: [ALL]</code>,
+<code>no-new-privileges</code>, CPU, memory and PID limits, and every
+<code>FROM</code> pinned by tag and digest. Images tagged by git SHA.
+<strong>[mine: decision log, ADR-007]</strong></li>
+<li>A <code>.dockerignore</code> that keeps secrets, <code>.env</code>,
+<code>node_modules</code>, <code>dist</code>, git history, docs and
+tests out of the build context. <strong>[kept: ADR-010]</strong></li>
+<li>The API image: build with esbuild into one bundle, then a runtime
+stage <code>FROM scratch</code> with only the <code>node</code> binary
+and the libraries it needs (musl, libstdc++, libgcc, libatomic) copied
+from the same pinned Node image, plus the bundle, its external packages
+and the SQL migrations. It runs as UID 1000. <strong>[kept:
+ADR-010]</strong></li>
+<li>The web image: <code>caddy:2.10-alpine</code> with the built app in
+<code>/srv</code> and the Caddyfile baked in. It serves the app and
+load-balances <code>/api/*</code>, as one container. Hashed assets are
+cached for a year; <code>index.html</code> is <code>no-cache</code>; a
+strict CSP with no <code>unsafe-inline</code>,
+<code>frame-ancestors 'none'</code>, <code>nosniff</code>,
+<code>Referrer-Policy: no-referrer</code>, a Permissions-Policy, COOP
+and HSTS. Source maps are deleted in the build. <strong>[kept:
+ADR-010]</strong></li>
+<li>Resources: Postgres 1 CPU and 512 MB; each API replica 0.5 CPU and
+256 MB; the edge 0.5 CPU and 128 MB; reservations on the long-running
+services. <strong>[kept: ADR-010]</strong></li>
+<li>Health checks in each image; Compose only tunes timing. The edge
+waits for a healthy API, the API for a finished migration.
+<code>restart: unless-stopped</code>. <strong>[kept:
+ADR-010]</strong></li>
+<li>A rolling-update script that replaces replicas one at a time behind
+the load balancer. <strong>[kept: ADR-010]</strong></li>
+<li>Write the orchestrator choice: Compose, because it fits one VPS;
+state what Kubernetes would add (replacing a killed or unhealthy
+container). <strong>[mine: decision log for Compose; kept: ADR-010 for
+the write-up]</strong></li>
+</ol>
+<p><strong>Done when:</strong> images build from a clean checkout with
+no secret in the context; three replicas serve traffic; a crashed
+replica is back and healthy within seconds with no failed requests
+through the load balancer; and a scanner finds no OS packages in the API
+image.</p>
+<hr />
+<h2 id="week-05">Week 05 · FirstFrost: relational and document data</h2>
+<p><strong>Requirement this met:</strong> polyglot persistence: a
+relational store and a NoSQL store, each used for what it does best.</p>
+<p>My backend brief models the garden as spaces → plants → logs, with
+tasks. The build used a gardens → plantings model with a crops table
+instead, which Claude proposed. Both are given so the choice is
+visible.</p>
+<ol type="1">
+<li>Postgres stays the source of truth. <strong>[mine: backend
+brief]</strong></li>
+<li>Rules for every table: UUID keys, foreign keys with an explicit
+delete rule each, CHECK constraints that repeat the API's limits,
+<code>TIMESTAMPTZ</code> for every time, <code>NUMERIC</code> for
+measurements, <code>updated_at</code> maintained by a trigger, indexes
+for the queries that run. <strong>[mine: backend brief, Design
+Decisions]</strong></li>
+<li>My model, from the backend brief: <code>spaces</code> (owned by a
+user) → <code>plants</code> (in a space) → <code>data_logs</code>
+(append-only readings and observations per plant), and
+<code>tasks</code> that point at a plant with
+<code>ON DELETE SET NULL</code>, with a partial index on pending tasks.
+<strong>[mine: backend brief]</strong></li>
+<li>The model the build used: <code>crops</code> (reference data: name,
+frost tolerance, minimum temperature in °C), <code>gardens</code>
+(owner, name, kind) and <code>plantings</code> (garden, crop, label,
+planted date, status, notes), in third normal form. Gardens cascade from
+users, plantings cascade from gardens, and a crop in use can't be
+deleted (<code>RESTRICT</code>). UUIDv7 keys from Postgres 18's
+<code>uuidv7()</code>. <strong>[kept: ADR-011]</strong></li>
+<li><code>ff_app</code> can only read <code>crops</code>. Every query is
+scoped to the signed-in owner, and another owner's record answers 404,
+not 403. Creating a garden with its first plantings is one transaction.
+<strong>[mine: least privilege, Design Decisions for data ownership;
+kept: ADR-011 for 404 and the transaction]</strong></li>
+<li>MongoDB as the document store, for each planting's journal: one
+document per planting with its entries embedded (watering, feeding,
+observations, harvests, frost nights), each kind with only its own
+fields. The document's <code>_id</code> is the planting's UUID.
+<strong>[kept: ADR-011]</strong></li>
+<li>Cap a journal at 500 entries, checked in the same atomic update that
+pushes the entry (409 past it). Copy the garden and crop names in, and
+update them when a garden is renamed. <strong>[kept:
+ADR-011]</strong></li>
+<li>Journals are append-only from the API: entries are added, not
+edited. <strong>[mine: backend brief, Design Decisions for append-only
+logs]</strong></li>
+<li>MongoDB users: <code>ff_app</code> gets a custom role with only
+<code>find</code>, <code>insert</code>, <code>update</code> and
+<code>remove</code> on <code>journals</code> (not
+<code>readWrite</code>, which could drop it); <code>ff_migrator</code>
+creates the collection, validator and indexes. <strong>[mine: least
+privilege; kept: ADR-011 for the exact roles]</strong></li>
+</ol>
+<p><strong>Done when:</strong> a data QA script against real Postgres
+and MongoDB shows each delete rule working, CHECKs refusing bad rows,
+cross-owner access returning 404, and the journal cap enforced
+atomically.</p>
+<hr />
+<h2 id="week-06">Week 06 · FirstFrost: queued frost checks</h2>
+<p><strong>Requirement this met:</strong> asynchronous integration with
+REST and a message queue. <strong>Goal:</strong> a frost check for a
+garden runs in a worker, apart from the request, and never disappears.
+<strong>[mine: ADR-007]</strong></p>
+<ol type="1">
+<li>RabbitMQ 4 and a worker service, with manual ACK, NACK and a
+dead-letter queue. <strong>[mine: ADR-007]</strong></li>
+<li>Migration <code>0004</code>: a <code>frost_checks</code> job table
+in Postgres (status <code>queued</code>, <code>processing</code>,
+<code>done</code> or <code>failed</code>, attempts, result).
+<strong>[kept: ADR-012]</strong></li>
+<li><code>POST /api/gardens/:id/frost-checks { "lowC": -2 }</code>:
+validate the low (−60 to 20 °C) and the owner, insert the job as
+<code>queued</code>, publish <code>{ "v": 1, "jobId": "…" }</code> on a
+confirm channel as persistent and mandatory, wait up to 5 seconds for
+the broker's confirm, and answer 202 with a <code>Location</code>
+header. If the broker refuses, mark the job <code>failed</code> and
+answer 503 with <code>Retry-After: 30</code>. <strong>[kept:
+ADR-012]</strong></li>
+<li><code>GET /api/frost-checks/:id</code> to poll, owner-scoped;
+<code>GET /api/gardens/:id/frost-checks</code> for the last five. The
+message carries only the job id; the worker reads fresh data from
+Postgres. <strong>[kept: ADR-012]</strong></li>
+<li>Topology declared in the broker's own definitions file, loaded at
+boot: <code>frost.checks</code> as a quorum queue with
+<code>x-max-length 10000</code> and <code>reject-publish</code>, a
+delayed retry queue, and a dead-letter queue. The apps declare nothing.
+<strong>[mine: ADR-007 for the DLQ; kept: ADR-012 for the
+rest]</strong></li>
+<li>Broker users: <code>ff_api</code> can only write to the jobs
+exchange; <code>ff_worker</code> can read <code>frost.checks</code> and
+write to the retry exchange; <code>ff_admin</code> for the management
+UI. No <code>guest</code>. <strong>[mine: least privilege; kept: ADR-012
+for the exact permissions]</strong></li>
+<li>The worker: prefetch 1; claim the job with
+<code>UPDATE … WHERE status IN ('queued','processing')</code> so a
+duplicate is skipped; ACK only after the result is saved; send failures
+to the retry queue, and to the dead-letter queue after 4 deliveries;
+exit on a lost connection and let Docker restart it; on
+<code>SIGTERM</code>, finish the job in hand within 12 seconds.
+<strong>[kept: ADR-012]</strong></li>
+<li>The broker container: non-root, read-only root, all capabilities
+dropped. Only <code>compose.dev.yaml</code> binds AMQP and the UI, to
+<code>127.0.0.1</code>. <strong>[mine: decision log]</strong></li>
+<li>The web app shows the check's status, polling once a second.</li>
+</ol>
+<p><strong>Done when:</strong> a 202 comes back in under 100 ms; checks
+finish with the worker running; a stopped worker leaves jobs queued and
+they finish when it returns; a job that always fails ends in the
+dead-letter queue; the API answers 503 when the broker is down.</p>
+<hr />
+<h2 id="week-07">Week 07 · FirstFrost: forecast cache and
+autoscaling</h2>
+<p><strong>Requirement this met:</strong> caching and autoscaling.
+<strong>Goal:</strong> a 7-day frost forecast per garden, cached and
+shared across replicas, and API replicas that scale with load.
+<strong>[mine: ADR-007 for Valkey as the weather cache]</strong></p>
+<ol type="1">
+<li>A garden's location is optional and coarse: rounded to 0.1° in the
+browser and again by the API, stored as <code>numeric(3,1)</code> and
+<code>numeric(4,1)</code> with a CHECK that both or neither are set
+(migration <code>0005</code>). A precise address is never stored or
+sent. <strong>[mine: rootzone project context for coarse location; kept:
+ADR-013 for 0.1°]</strong></li>
+<li>Forecast source: Open-Meteo's daily minimum temperature for 7 days,
+in the location's time zone, validated with zod. <strong>[mine: earlier
+FirstFrost prototype]</strong></li>
+<li>Valkey as a shared cache-aside store: key
+<code>forecast:v1:{lat}:{lon}</code>, TTL 900 seconds plus up to 10%
+jitter, <code>X-Cache: HIT</code>, <code>MISS</code> or
+<code>BYPASS</code>, and a <code>Server-Timing</code> header. No
+persistence, <code>maxmemory 64mb</code>, <code>allkeys-lru</code>.
+<strong>[mine: ADR-007; kept: ADR-013 for the details]</strong></li>
+<li>Valkey ACL: <code>default</code> off; <code>ff_app</code> may only
+<code>GET</code>, <code>SET</code>, <code>PING</code> and
+<code>CLIENT SETNAME</code> on <code>forecast:*</code>;
+<code>ff_admin</code> for health checks. <strong>[mine: least privilege;
+kept: ADR-013 for the exact commands]</strong></li>
+<li>Single flight per replica, a 150 ms command timeout, and fail open:
+when Valkey is down the API answers from the source. When the source is
+down, 503 with a plain message. <strong>[kept: ADR-013]</strong></li>
+<li>All outbound calls go through a Squid egress proxy that allows only
+the forecast host. <strong>[kept: ADR-013]</strong></li>
+<li>An autoscaler for the Compose <code>api</code> service, run on the
+host (never in a container, which would need the Docker socket): HPA
+formula against a 0.5 CPU reservation, target 50%, 10% tolerance, 2 to 6
+replicas, scale up at most double per step, scale down only after a
+60-second window. <strong>[kept: ADR-013]</strong></li>
+<li>A k6 load test as the spike, and a QA script that checks scale-up
+and scale-down. <strong>[mine: ADR-007 for k6]</strong></li>
+</ol>
+<p><strong>Done when:</strong> a second request for the same cell is a
+HIT; the API keeps answering with Valkey stopped; a spike scales
+replicas up and they come back down after it; nothing but the forecast
+host is reachable from inside.</p>
+<hr />
+<h2 id="week-08">Week 08 · FirstFrost: logs, metrics and alerts</h2>
+<p><strong>Requirement this met:</strong> logs, metrics and alerts.
+<strong>Goal:</strong> find any failing request by one id, see rate,
+errors and duration, and get one alert when users are affected.
+<strong>[mine: ADR-007]</strong></p>
+<ol type="1">
+<li>pino JSON logs with a correlation id from the first request: take
+<code>X-Request-Id</code> when valid, otherwise create one, return it in
+the response, and pass it on each frost-check message so the worker logs
+it too. <strong>[mine: ADR-007]</strong></li>
+<li>One request line per request (id, replica, method, route template,
+path, status, ms); 5xx at <code>error</code>; unhandled errors logged
+once with the stack while the visitor sees a plain message;
+<code>password</code>, <code>cookie</code> and
+<code>authorization</code> redacted. Build with
+<code>--keep-names</code> and run with <code>--enable-source-maps</code>
+so stacks are readable. <strong>[kept: ADR-014]</strong></li>
+<li>prom-client RED metrics: <code>http_requests_total</code>,
+<code>http_request_duration_seconds</code> (buckets from 5 ms to 10 s
+with steps at 250 ms, 500 ms and 1 s),
+<code>http_requests_in_flight</code>, and
+<code>forecast_cache_results_total</code>, with bounded labels (route
+template, never the raw path). <strong>[mine: ADR-007; kept: ADR-014 for
+the series]</strong></li>
+<li>Serve metrics on a separate port, 9464, that the load balancer never
+forwards. <strong>[kept: ADR-014]</strong></li>
+<li>Prometheus, Grafana and Alertmanager in an
+<code>observability</code> Compose profile, on an internal
+<code>metrics</code> network and an <code>ops</code> network. Grafana's
+data source and dashboard provisioned from the repo. <strong>[mine:
+ADR-007; kept: ADR-014 for the profile and networks]</strong></li>
+<li>Three symptom alerts, each linking a runbook:
+<code>ApiHighErrorRate</code> (over 5% 5xx for 1 minute with over 0.2
+requests/s), <code>ApiSlowResponses</code> (p95 over 500 ms for 2
+minutes), <code>ApiDown</code> (no healthy replica for 1 minute).
+Nothing alerts on CPU. <code>ApiDown</code> suppresses the other two.
+<strong>[kept: ADR-014]</strong></li>
+<li>Test the rules with <code>promtool test rules</code> in CI.
+<strong>[kept: ADR-014]</strong></li>
+<li>Diagnostic routes for injecting errors and latency, off unless
+<code>DIAG_ROUTES=true</code>. <strong>[kept: ADR-014]</strong></li>
+</ol>
+<p><strong>Done when:</strong> injected errors take
+<code>ApiHighErrorRate</code> from pending to firing; one request id
+finds the API line and the worker line; the dashboard shows the three
+RED numbers and replicas answering.</p>
+<hr />
+<h2 id="week-09">Week 09 · FinOps cost calculator</h2>
+<p><strong>Requirement this met:</strong> a cost model and optimization
+plan for the course's sample workload: 50,000 daily users and 15 million
+API requests a month on AWS.</p>
+<p>My documents set the principles: cost is one of my ranked quality
+attributes, AWS is the reference architecture beside my own VPS, and
+measured values are never floating-point numbers. <strong>[mine:
+decision log, Design Decisions]</strong> The workload is the course's,
+and the calculator's design choices were Claude's, which I kept.</p>
+<ol type="1">
+<li>A static page in vanilla TypeScript and SVG, built with Vite, with
+no framework, no runtime dependencies and no network calls. Built in CI
+and deployed to GitHub Pages; the built files are never committed.
+<strong>[kept: Week 09 decision log]</strong></li>
+<li>Region us-east-1. Every unit price read from the AWS Price List bulk
+offer files, recorded in <code>prices.ts</code> with its offer file,
+version and usage type. <strong>[kept: Week 09 decision
+log]</strong></li>
+<li>Money summed in whole cents: each line rounded once, totals are sums
+of cents, so optimized + savings = baseline exactly. <strong>[kept: Week
+09 decision log, in line with my no-floats rule in Design
+Decisions]</strong></li>
+<li>Model 730 hours a month and 1,024 GB per TB; cumulative tiers for
+egress, CloudFront and S3; gp3 IOPS billed only above what RDS includes;
+burst credits from the fleet's surplus vCPU-hours. <strong>[kept: Week
+09 build]</strong></li>
+<li>Baseline: 4 × <code>t3.xlarge</code> On-Demand, RDS PostgreSQL
+<code>db.m5.large</code> Multi-AZ with 500 GB gp3, one NAT Gateway,
+internet and cross-AZ transfer, 5 TB of S3 Standard. <strong>[the
+course's sample profile]</strong></li>
+<li>Levers: right-size to <code>t4g.large</code> on a 1-year Compute
+Savings Plan; <code>db.m6g.large</code> on a 1-year reserved instance,
+still Multi-AZ; CloudFront for media; an S3 gateway endpoint; a
+lifecycle rule to Glacier Instant Retrieval. Commitments are 1-year, no
+upfront only. <strong>[kept: Week 09 decision log]</strong></li>
+<li>Refuse unsafe plans: no Spot, no single-AZ database, and a warning
+for one instance, a fleet over 80% CPU after losing one, or average CPU
+over 70%. <strong>[kept: Week 09 decision log]</strong></li>
+<li>Clean every input before the model: non-numbers to the minimum,
+negatives to zero, caps on each value.</li>
+</ol>
+<p><strong>Done when:</strong> the model tests pass (including optimized
++ savings = baseline on every lever combination); the page works at 1920
+and 390 px wide with no console messages and three requests; five line
+items match the AWS Pricing Calculator.</p>
+<hr />
+<h2 id="week-10">Week 10 · Strangler fig migration</h2>
+<p><strong>Requirement this met:</strong> a strangler fig migration of a
+monolith.</p>
+<p>My stack and security model apply. My decision log planned to use my
+earlier FirstFrost prototypes as the legacy system; the build used a
+small farm-stand shop instead, which Claude proposed. Either works with
+the steps below.</p>
+<ol type="1">
+<li>Stack: Node 26 running TypeScript directly, Hono, PostgreSQL 18,
+Caddy 2.10, Docker Compose. <strong>[mine: ADR-007]</strong></li>
+<li>The legacy monolith: one Node process and one database for users,
+orders and inventory, with its old upper-case response envelope kept as
+is. <strong>[kept: Week 10 build; my plan used my earlier
+prototypes]</strong></li>
+<li>Pick inventory as the first domain to move: it changes most, has the
+clearest boundary, and checkout needs only one operation from it.
+<strong>[kept: Week 10 decision log]</strong></li>
+<li>Put a Caddy gateway in front of everything, routing every path to
+the monolith first. It is the only published port, on
+<code>127.0.0.1:8080</code>; it adds a request id, a strict content
+policy, and a fast JSON 502 for a dead upstream. <strong>[mine: ADR-007
+for Caddy at the edge; kept: Week 10 decision log]</strong></li>
+<li>Build the inventory service with its own database: zod-validated
+input, real status codes, <code>problem+json</code> errors, and stock
+that can never go negative. <strong>[kept: Week 10 build]</strong></li>
+<li>Keep the data in step with a transactional outbox: every stock write
+in the monolith writes an event in the same transaction. A sync worker
+backfills from one repeatable-read snapshot, then applies each later
+event once (recorded in <code>applied_event</code> in the same
+transaction), claiming rows with <code>FOR UPDATE SKIP LOCKED</code>.
+Polling, not Kafka. <strong>[kept: Week 10 decision log]</strong></li>
+<li>Count backorders: a sale past zero goes to <code>oversold</code>,
+and a restock fills backorders first, so the new count minus
+<code>oversold</code> always equals the monolith's. <strong>[kept: Week
+10 decision log]</strong></li>
+<li>Cut over by changing the gateway's route for
+<code>/api/inventory</code> and reloading Caddy gracefully; roll back
+the same way. State the rollback limit once the new service takes
+writes. <strong>[kept: Week 10 decision log]</strong></li>
+<li>Security: databases on internal networks, the sync worker the only
+service on both data networks, every app container read-only, non-root,
+all capabilities dropped, and a least-privilege database role per
+service (the sync worker's legacy role reads three tables and sets one
+column). <strong>[mine: decision log, ARCHITECTURE v2.0]</strong></li>
+<li>One image for the three Node services, each picking its entry point;
+a dashboard that shows which service answered each request from
+<code>X-Served-By</code>. <strong>[kept: Week 10 decision
+log]</strong></li>
+</ol>
+<p><strong>Done when:</strong> the parity check matches counts every
+time before cutover; no request fails during cutover or rollback; the QA
+script runs the same checks in CI.</p>
+  <footer><a href="../">AD371 coursework</a> · <a href="https://github.com/givecoffee/AD371/blob/main/rebuild-spec/README.md">Source on GitHub</a></footer>
+</main>
+</body>
+</html>

@@ -14,3 +14,9 @@ Coursework for AD371 at North Seattle College. Most weeks build on **[FirstFrost
 | 08 | Telemetry, Observability & Alerting | [`week08-observability/`](week08-observability/): `firstfrost` PR #52 |
 | 09 | FinOps: Cost Modeling & Optimization | [`week09-finops/`](week09-finops/): cost calculator, [live](https://givecoffee.github.io/AD371/week09-finops/calculator/) |
 | 10 | Legacy Modernization: Strangler Fig | [`week10-modernization/`](week10-modernization/): gateway, extracted inventory service, change data capture and zero-downtime cutover in Docker Compose |
+
+## Design sources and rebuild spec
+
+The architecture comes from my FirstFrost design documents (PRD and Design Spec, backend brief and Design Decisions, ARCHITECTURE v2.0, Design Brief, decision log, ADR-007 and the rootzone project context). Each week's AI disclosure names which calls came from them and which Claude proposed and I kept.
+
+[`rebuild-spec/`](rebuild-spec/README.md) is my step-by-step specification for rebuilding every week from scratch from those documents ([on Pages](https://givecoffee.github.io/AD371/rebuild-spec/)). It is a spec, not the prompts I sent.
