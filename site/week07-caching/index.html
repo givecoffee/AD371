@@ -1,0 +1,291 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>FirstFrost under load: a shared cache and replicas that follow demand — AD371 Week 07</title>
+<meta name="description" content="FirstFrost caches forecasts in a shared Valkey cache with cache-aside and a TTL, reaches the outside world through a one-host egress proxy, and scales its API replicas with an HPA-style autoscaler for Docker Compose, tested under a k6 spike. AD371 Week 07.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M16 7v12M16 19c-4 0-6 3-7 6M16 19c4 0 6 3 7 6M16 19v6' stroke='%23e9e4d8' stroke-width='2' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 07 · Caching &amp; autoscaling</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">Fast on a quiet night, steady on a busy one</p>
+    <h1>FirstFrost</h1>
+    <p class="lede">A week of frost lows for every garden, from one shared cache, on as many API replicas as the evening needs.</p>
+    <div class="actions">
+      <a class="btn primary" href="https://github.com/givecoffee/firstfrost/pull/50">View the pull request</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week07-caching/README.md">README &amp; QA checklist</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 07 build in review. Runs locally with Docker Compose and Node 26; this page documents it.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why now</h2>
+      <div class="prose">
+        <p>Last week a frost check needed you to type tonight’s low. This week a garden can have a location, and FirstFrost reads seven nights of lows from a forecast service. A forecast call takes hundreds of milliseconds, the free tier has a daily limit, and every garden in the same neighbourhood asks the same question.</p>
+        <p>So forecasts go into a cache that every API replica shares, kept for fifteen minutes. And because a cold-snap warning makes everyone open the app at once, the number of API replicas now follows the load: more when the CPU is busy, back to two once it’s quiet.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="flow-h">
+    <div class="wrap grid">
+      <h2 id="flow-h">The flow</h2>
+      <figure>
+        <div class="stat">
+          <div><b>15 min</b><span>How long a forecast stays in the cache, plus up to 10% so keys don’t all expire together.</span></div>
+          <div><b>2–6</b><span>API replicas, aiming for half of each one’s CPU.</span></div>
+          <div><b>60 s</b><span>Calm the autoscaler waits for before it removes a replica.</span></div>
+        </div>
+        <div class="diagram" style="margin-top:28px">
+          <svg viewBox="0 0 868 380" role="img" aria-labelledby="f-title f-desc">
+            <title id="f-title">How a forecast request moves through FirstFrost</title>
+            <desc id="f-desc">The browser asks for a garden's forecast. The Caddy load balancer sends the request to one of the API replicas: two run all the time and up to four more are added under load. The replica looks up the forecast in Valkey, the shared cache, by the garden's rounded location. On a hit it answers at once with X-Cache HIT. On a miss it asks Open-Meteo through the egress proxy, which allows only that one host, stores the answer in Valkey with a fifteen-minute expiry, and answers with X-Cache MISS. An autoscaler on the host reads each replica's CPU from Docker and adds or removes replicas.</desc>
+            <defs><marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path class="arrowhead" d="M0 0 10 5 0 10z"/></marker></defs>
+            <rect class="bx" x="16" y="150" width="120" height="58" rx="8"/><text class="t-name" x="76" y="176" text-anchor="middle">Browser</text><text class="t-sub" x="76" y="196" text-anchor="middle">garden page</text>
+            <rect class="bx key" x="176" y="150" width="120" height="58" rx="8"/><text class="t-name" x="236" y="176" text-anchor="middle">lb · Caddy</text><text class="t-sub" x="236" y="196" text-anchor="middle">finds replicas, 2 s</text>
+            <path class="wire" d="M136 179H174" marker-end="url(#ah)"/>
+
+            <rect class="tier priv" x="330" y="40" width="180" height="250" rx="10"/>
+            <text class="t-tier" x="344" y="62">API REPLICAS</text><text class="t-ip" x="344" y="80">0.5 CPU reserved each</text>
+            <rect class="bx key" x="350" y="96" width="140" height="44" rx="8"/><text class="t-name" x="420" y="123" text-anchor="middle">api 1</text>
+            <rect class="bx key" x="350" y="152" width="140" height="44" rx="8"/><text class="t-name" x="420" y="179" text-anchor="middle">api 2</text>
+            <rect class="bx" x="350" y="208" width="140" height="56" rx="8" stroke-dasharray="4 4"/><text class="t-name" x="420" y="232" text-anchor="middle">api 3–6</text><text class="t-sub" x="420" y="251" text-anchor="middle">added under load</text>
+            <path class="wire" d="M296 179H348" marker-end="url(#ah)"/>
+            <path class="wire soft" d="M296 179C320 179 322 236 348 236" marker-end="url(#ah)"/>
+
+            <rect class="bx key" x="600" y="96" width="140" height="58" rx="8"/><text class="t-name" x="670" y="122" text-anchor="middle">Valkey</text><text class="t-sub" x="670" y="142" text-anchor="middle">shared cache, 64 MB</text>
+            <path class="wire" d="M490 118H598" marker-end="url(#ah)"/><text class="t-wire" x="498" y="110">1. GET</text>
+            <path class="wire soft" d="M598 136H492" marker-end="url(#ah)"/><text class="t-wire" x="498" y="152">3. SET, TTL</text>
+
+            <rect class="bx" x="576" y="200" width="150" height="58" rx="8"/><text class="t-name" x="651" y="226" text-anchor="middle">egress proxy</text><text class="t-sub" x="651" y="246" text-anchor="middle">one host allowed</text>
+            <rect class="bx" x="760" y="200" width="96" height="58" rx="8"/><text class="t-name" x="808" y="226" text-anchor="middle">Open-</text><text class="t-name" x="808" y="244" text-anchor="middle">Meteo</text>
+            <path class="wire" d="M490 229H574" marker-end="url(#ah)"/><text class="t-wire" x="498" y="221">2. miss</text>
+            <path class="wire" d="M726 229H758" marker-end="url(#ah)"/>
+
+            <rect class="bx" x="576" y="296" width="280" height="44" rx="8"/><text class="t-name" x="716" y="316" text-anchor="middle">pnpm autoscale</text><text class="t-sub" x="716" y="332" text-anchor="middle">on the host: CPU in, replica count out</text>
+            <path class="wire soft" d="M576 318H540V272H512" marker-end="url(#ah)"/>
+            <circle class="dot" r="4"><animateMotion dur="2.6s" repeatCount="indefinite" path="M136 179H348M490 118H598"/></circle>
+          </svg>
+        </div>
+        <figcaption>On a hit, the request never leaves the private networks. On a miss, the only way out is a proxy that knows one address.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>One cache for every replica</h3><p class="why">A map inside each API process would give every replica its own copy, and they’d disagree the moment there are two. Valkey is shared, so a forecast fetched by one replica serves them all.</p></li>
+        <li><span class="num">02</span><h3>Every key expires</h3><p class="why">Each forecast is stored for fifteen minutes plus a little random extra, so nothing goes stale for long and a batch of keys written together doesn’t expire together.</p></li>
+        <li><span class="num">03</span><h3>Cache the place, not the garden</h3><p class="why">Locations are rounded to about 11 km before they leave the browser. Neighbours share one cache entry, and a home address is never stored or sent anywhere.</p></li>
+        <li><span class="num">04</span><h3>The cache is optional</h3><p class="why">If Valkey stops, the API answers straight from the source and says so with <code>X-Cache: BYPASS</code>. It reconnects by itself, and the page never errors because of it.</p></li>
+        <li><span class="num">05</span><h3>The API’s key opens one drawer</h3><p class="why">The API’s cache user can get and set forecast keys and nothing else: no listing keys, no wiping the cache, no reading the server’s settings.</p></li>
+        <li><span class="num">06</span><h3>One door out</h3><p class="why">The API still has no route to the internet. A small proxy allows one host, the forecast service, and logs every other attempt.</p></li>
+        <li><span class="num">07</span><h3>The HPA’s rules, on Compose</h3><p class="why">FirstFrost runs on Docker Compose, so the autoscaler uses Kubernetes’ formula: CPU against each replica’s reservation, a 50% target, at most doubling per step.</p></li>
+        <li><span class="num">08</span><h3>Down slowly</h3><p class="why">Replicas are added at once but removed only after a minute of calm, so a short lull in a spike doesn’t take away capacity that’s needed again seconds later.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA: hit, miss, spike</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>First request</td><td>From the source, <code>X-Cache: MISS</code></td><td>500.8 ms from the simulated source</td></tr>
+              <tr><td>Second request</td><td>From the cache, under 20 ms</td><td>2 ms median; 0.5 ms of it in Valkey</td></tr>
+              <tr><td>In Valkey</td><td>One key per place, with a TTL</td><td>Key for the rounded cell, TTL 900–990 s</td></tr>
+              <tr><td>Ten at once</td><td>One call to the source</td><td>One call; the other nine waited for it</td></tr>
+              <tr><td>Valkey stopped</td><td>The app keeps working</td><td><code>BYPASS</code>, then <code>MISS</code> and <code>HIT</code> after restart</td></tr>
+              <tr><td>Load spike</td><td>More replicas, no failed requests</td><td>2 to 6 replicas; 187,961 requests, none failed</td></tr>
+              <tr><td>After the spike</td><td>Held for the window, then back to 2</td><td>Back to 2 about 25 s after the window</td></tr>
+              <tr><td>Other hosts</td><td>Refused by the proxy</td><td>Refused and logged</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>The API’s 94 tests run against a real Postgres and Valkey. <code>scripts/cache-qa.sh</code> and <code>scripts/scale-qa.sh</code> run against the full stack, with a k6 spike and the autoscaler, and CI runs both on every pull request.</p><p>The first spike passed its 1% error threshold and still lost 688 requests. Six replicas each opened up to ten database connections, and the database role allowed twenty. Each replica now keeps four, the role allows sixty, and the check fails on a single error. Fixing it doubled throughput, from 826 to 1,634 requests a second.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the cache, the proxy, the autoscaler and the tests, and ran them against a real Valkey. The checks caught where the familiar version was wrong for this setup: the Redis client’s usual expiry option is deprecated in the current release, Docker mounts a secret under its own name rather than the file’s, and the proxy’s stock start-up script needs root that the hardened container doesn’t have.</p>
+        <p>The prompt, findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-07.md">Week 07 AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">What it buys</h2>
+      <div class="prose">
+        <p>The cache does most of the work: a busy evening costs one forecast call per neighbourhood every fifteen minutes, and each replica spends a few milliseconds per page instead of waiting on the network. That means scaling starts later and costs less.</p>
+        <p>Autoscaling is the safety net for what can’t be cached: sign-ins, the first look at a new place, and whatever FirstFrost learns to do next.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FirstFrost · AD371 Week 07</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
