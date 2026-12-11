@@ -1,0 +1,359 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>FinOps cost calculator — AD371 Week 09</title>
+    <meta
+      name="description"
+      content="Interactive AWS cost model for a multi-tier web app: baseline bill of materials priced from the AWS Price List, optimization levers, before-and-after totals and unit economics."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M9 22V14M16 22V9M23 22v-5' stroke='%23f4f1ea' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E"
+    />
+  </head>
+  <body>
+    <a class="skip" href="#main">Skip to the calculator</a>
+    <header class="top">
+      <div class="wrap">
+        <a href="../">AD371 · Week 09 · FinOps</a>
+        <span>AWS us-east-1 · prices from the AWS Price List</span>
+      </div>
+    </header>
+
+    <main id="main" class="wrap">
+      <section class="intro">
+        <p class="eyebrow">Cost model</p>
+        <h1>What this stack costs, and what it could&nbsp;cost</h1>
+        <p class="lede">
+          A four-instance web tier, a Multi-AZ PostgreSQL database, a NAT Gateway and 5&nbsp;TB in
+          S3. Turn each lever on and watch the bill, the unit cost and the availability check move
+          together.
+        </p>
+      </section>
+
+      <section class="summary" aria-label="Monthly totals" aria-live="polite">
+        <div class="stat">
+          <span class="stat-label">Baseline</span>
+          <span class="stat-value" id="s-baseline">—</span>
+          <span class="stat-sub">per month</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Optimized</span>
+          <span class="stat-value" id="s-optimized">—</span>
+          <span class="stat-sub">per month</span>
+        </div>
+        <div class="stat accent">
+          <span class="stat-label">Savings</span>
+          <span class="stat-value" id="s-savings">—</span>
+          <span class="stat-sub" id="s-savings-sub">per month</span>
+        </div>
+        <div class="stat">
+          <span class="stat-label">Saved</span>
+          <span class="stat-value" id="s-share">—</span>
+          <span class="stat-sub" id="s-check">optimized + savings = baseline</span>
+        </div>
+      </section>
+
+      <div class="layout">
+        <form class="controls" id="controls" aria-label="Optimization levers" novalidate>
+          <div class="presets">
+            <button type="button" class="btn primary" id="apply-plan">
+              Apply recommended plan
+            </button>
+            <button type="button" class="btn" id="reset">Reset to baseline</button>
+          </div>
+
+          <fieldset>
+            <legend>Compute</legend>
+            <label class="field">
+              <span>Instance type</span>
+              <select name="instanceType">
+                <option value="t3.xlarge">t3.xlarge · 4 vCPU, 16 GiB, x86</option>
+                <option value="t3.large">t3.large · 2 vCPU, 8 GiB, x86</option>
+                <option value="t4g.xlarge">t4g.xlarge · 4 vCPU, 16 GiB, Graviton</option>
+                <option value="t4g.large">t4g.large · 2 vCPU, 8 GiB, Graviton</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Instances</span>
+              <input
+                name="instanceCount"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="1000"
+                step="1"
+              />
+            </label>
+            <label class="field">
+              <span>Pricing</span>
+              <select name="computePricing">
+                <option value="on-demand">On-Demand</option>
+                <option value="compute-sp-1yr">Compute Savings Plan · 1 yr, no upfront</option>
+                <option value="ec2-instance-sp-1yr">
+                  EC2 Instance Savings Plan · 1 yr, no upfront
+                </option>
+              </select>
+            </label>
+            <p class="health" id="compute-health"></p>
+          </fieldset>
+
+          <fieldset>
+            <legend>Database</legend>
+            <label class="field">
+              <span>Instance class</span>
+              <select name="dbClass">
+                <option value="db.m5.large">db.m5.large · 2 vCPU, 8 GiB</option>
+                <option value="db.m6g.large">db.m6g.large · 2 vCPU, 8 GiB, Graviton</option>
+                <option value="db.m7g.large">db.m7g.large · 2 vCPU, 8 GiB, Graviton</option>
+                <option value="db.r6g.large">db.r6g.large · 2 vCPU, 16 GiB, Graviton</option>
+              </select>
+            </label>
+            <label class="field">
+              <span>Pricing</span>
+              <select name="dbPricing">
+                <option value="on-demand">On-Demand</option>
+                <option value="reserved-1yr">Reserved · 1 yr, no upfront</option>
+              </select>
+            </label>
+            <label class="check locked">
+              <input type="checkbox" checked disabled />
+              <span
+                >Multi-AZ standby
+                <small>kept on: a production primary needs a failover target</small></span
+              >
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Network</legend>
+            <label class="check">
+              <input name="s3GatewayEndpoint" type="checkbox" />
+              <span
+                >S3 gateway endpoint <small>S3 traffic skips the NAT; endpoint is free</small></span
+              >
+            </label>
+            <label class="check">
+              <input name="cdn" type="checkbox" />
+              <span
+                >CloudFront in front of media <small>edge egress, origin fetch free</small></span
+              >
+            </label>
+            <label class="field range">
+              <span>CDN cache hit rate <output data-for="cdnHitPercent"></output></span>
+              <input name="cdnHitPercent" type="range" min="0" max="100" step="1" />
+            </label>
+            <label class="field">
+              <span>NAT Gateways</span>
+              <input
+                name="natGateways"
+                type="number"
+                inputmode="numeric"
+                min="1"
+                max="6"
+                step="1"
+              />
+            </label>
+          </fieldset>
+
+          <fieldset>
+            <legend>Storage</legend>
+            <label class="check">
+              <input name="lifecycle" type="checkbox" />
+              <span
+                >S3 lifecycle rule
+                <small>objects older than 90 days move to a colder class</small></span
+              >
+            </label>
+            <label class="field">
+              <span>Cold class</span>
+              <select name="coldTier">
+                <option value="glacier-ir">Glacier Instant Retrieval</option>
+                <option value="standard-ia">Standard-IA</option>
+              </select>
+            </label>
+            <label class="field range">
+              <span>Share that is cold <output data-for="coldPercent"></output></span>
+              <input name="coldPercent" type="range" min="0" max="100" step="1" />
+            </label>
+            <label class="field">
+              <span>Cold GB read back / month</span>
+              <input name="coldReadGb" type="number" inputmode="decimal" min="0" step="10" />
+            </label>
+          </fieldset>
+
+          <details class="workload">
+            <summary>Workload assumptions</summary>
+            <label class="field"
+              ><span>Daily active users</span
+              ><input
+                name="w.dailyActiveUsers"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="1000"
+            /></label>
+            <label class="field"
+              ><span>API requests / month</span
+              ><input
+                name="w.apiRequestsPerMonth"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="100000"
+            /></label>
+            <label class="field range"
+              ><span>Baseline fleet CPU <output data-for="w.baselineCpuPercent"></output></span
+              ><input name="w.baselineCpuPercent" type="range" min="0" max="100" step="1"
+            /></label>
+            <label class="field"
+              ><span>NAT processed GB / month</span
+              ><input name="w.natProcessedGb" type="number" inputmode="decimal" min="0" step="100"
+            /></label>
+            <label class="field range"
+              ><span>NAT traffic bound for S3 <output data-for="w.natToS3Percent"></output></span
+              ><input name="w.natToS3Percent" type="range" min="0" max="100" step="1"
+            /></label>
+            <label class="field"
+              ><span>Internet egress GB / month</span
+              ><input
+                name="w.internetEgressGb"
+                type="number"
+                inputmode="decimal"
+                min="0"
+                step="100"
+            /></label>
+            <label class="field range"
+              ><span
+                >Egress that is cacheable media
+                <output data-for="w.cacheableEgressPercent"></output></span
+              ><input name="w.cacheableEgressPercent" type="range" min="0" max="100" step="1"
+            /></label>
+            <label class="field"
+              ><span>Cross-AZ GB / month</span
+              ><input name="w.interAzGb" type="number" inputmode="decimal" min="0" step="50"
+            /></label>
+            <label class="field"
+              ><span>S3 stored GB</span
+              ><input name="w.s3StoredGb" type="number" inputmode="decimal" min="0" step="100"
+            /></label>
+            <label class="field"
+              ><span>S3 PUT / month</span
+              ><input name="w.s3PutRequests" type="number" inputmode="numeric" min="0" step="10000"
+            /></label>
+            <label class="field"
+              ><span>S3 GET / month</span
+              ><input
+                name="w.s3GetRequests"
+                type="number"
+                inputmode="numeric"
+                min="0"
+                step="100000"
+            /></label>
+            <label class="field"
+              ><span>DB storage GB (gp3)</span
+              ><input name="w.dbStorageGb" type="number" inputmode="decimal" min="20" step="50"
+            /></label>
+            <label class="field"
+              ><span>DB provisioned IOPS</span
+              ><input name="w.dbIops" type="number" inputmode="numeric" min="0" step="500"
+            /></label>
+            <label class="check">
+              <input name="freeAllowances" type="checkbox" />
+              <span
+                >Count AWS free allowances
+                <small>100 GB egress, 1 TB and 10M requests on CloudFront</small></span
+              >
+            </label>
+          </details>
+        </form>
+
+        <div class="results">
+          <section class="panel" aria-labelledby="chart-h">
+            <div class="panel-head">
+              <h2 id="chart-h">Baseline vs optimized, by category</h2>
+              <p class="legend" aria-hidden="true">
+                <span class="key base"></span>Baseline <span class="key opt"></span>Optimized
+              </p>
+            </div>
+            <div id="chart" class="chart"></div>
+          </section>
+
+          <section class="panel unit" aria-labelledby="unit-h">
+            <h2 id="unit-h">Unit economics</h2>
+            <dl class="unit-grid">
+              <div>
+                <dt>Per daily active user, per month</dt>
+                <dd id="u-user">—</dd>
+              </div>
+              <div>
+                <dt>Per 10,000 API requests</dt>
+                <dd id="u-req">—</dd>
+              </div>
+            </dl>
+          </section>
+
+          <section class="panel" aria-labelledby="items-h">
+            <h2 id="items-h">Line items</h2>
+            <div class="table-scroll" tabindex="0" role="region" aria-labelledby="items-h">
+              <table class="items">
+                <thead>
+                  <tr>
+                    <th scope="col">Item</th>
+                    <th scope="col" class="num">Baseline</th>
+                    <th scope="col" class="num">Optimized</th>
+                    <th scope="col" class="num">Change</th>
+                  </tr>
+                </thead>
+                <tbody id="items"></tbody>
+                <tfoot>
+                  <tr>
+                    <th scope="row">Total</th>
+                    <td class="num" id="t-base" data-label="Baseline"></td>
+                    <td class="num" id="t-opt" data-label="Optimized"></td>
+                    <td class="num" id="t-delta" data-label="Change"></td>
+                  </tr>
+                </tfoot>
+              </table>
+            </div>
+            <ul class="notes" id="notes"></ul>
+          </section>
+
+          <section class="panel" aria-labelledby="out-h">
+            <h2 id="out-h">Left out on purpose</h2>
+            <ul class="plain">
+              <li>
+                <strong>Spot for the web tier.</strong> These four instances serve every request
+                around the clock. Spot can be reclaimed with two minutes' notice, so it belongs on
+                batch or queue workers that can retry, and this profile has none.
+              </li>
+              <li>
+                <strong>Single-AZ database.</strong> It would save about $187 a month (instance and
+                storage) and remove the only failover target for the production primary.
+              </li>
+              <li>
+                <strong>Fewer than two instances.</strong> The calculator allows it so you can see
+                the price, then flags it as a single point of failure.
+              </li>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </main>
+
+    <footer class="foot">
+      <div class="wrap">
+        <p>
+          Unit prices come from the AWS Price List Bulk API offer files for us-east-1; each price in
+          the source names its file version. Estimates, not a quote. Taxes, support plans and
+          credits are not included.
+        </p>
+      </div>
+    </footer>
+
+    <script type="module" src="./src/main.ts"></script>
+  </body>
+</html>

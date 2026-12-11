@@ -1,0 +1,297 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<meta name="referrer" content="no-referrer">
+<title>Half the bill, same uptime: a FinOps cost model for a three-tier AWS app — AD371 Week 09</title>
+<meta name="description" content="A cost model and live calculator for a 50,000-user web app on AWS. Every unit price comes from the AWS Price List; five optimizations cut the monthly bill from $1,341.89 to $664.73 without giving up Multi-AZ, spare capacity or on-demand safety. AD371 Week 09.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%231f3a2e'/%3E%3Cpath d='M9 22h14M11 22v-6M16 22v-10M21 22v-4' stroke='%23e9e4d8' stroke-width='2.4' fill='none' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>
+  :root {
+    --paper: #f4f1ea;
+    --paper-2: #ebe6db;
+    --ink: #1b1f1c;
+    --ink-2: #4a524d;
+    --rule: #cfc8b8;
+    --moss: #1f3a2e;
+    --moss-2: #2f5a45;
+    --signal: #b5651d;
+    --serif: "Iowan Old Style", "Charter", "Palatino Linotype", Palatino, Georgia, serif;
+    --sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Code", "Roboto Mono", Menlo, Consolas, monospace;
+    color-scheme: light dark;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --paper: #121513;
+      --paper-2: #1a1f1c;
+      --ink: #e9e4d8;
+      --ink-2: #a9b0aa;
+      --rule: #333b36;
+      --moss: #8fc2a4;
+      --moss-2: #6fa587;
+      --signal: #e0a05e;
+    }
+  }
+  * { box-sizing: border-box; }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0;
+    background: var(--paper);
+    color: var(--ink);
+    font: 17px/1.6 var(--sans);
+    text-rendering: optimizeLegibility;
+  }
+  a { color: inherit; text-decoration-color: var(--signal); text-underline-offset: 3px; text-decoration-thickness: 1.5px; }
+  a:hover { color: var(--signal); }
+  :focus-visible { outline: 2px solid var(--signal); outline-offset: 3px; border-radius: 3px; }
+  .skip { position: absolute; left: -999px; top: 8px; background: var(--ink); color: var(--paper); padding: 8px 12px; }
+  .skip:focus { left: 8px; }
+  .wrap { max-width: 1040px; margin: 0 auto; padding: 0 24px; }
+
+  header.top {
+    border-bottom: 1px solid var(--rule);
+    font: 13px/1 var(--mono);
+    color: var(--ink-2);
+    letter-spacing: .02em;
+  }
+  header.top .wrap { display: flex; justify-content: space-between; gap: 16px; padding-top: 18px; padding-bottom: 18px; flex-wrap: wrap; }
+  header.top a { text-decoration: none; }
+
+  .hero { padding-top: 88px; padding-bottom: 56px; }
+  .eyebrow { font: 13px/1.4 var(--mono); color: var(--moss-2); letter-spacing: .08em; text-transform: uppercase; margin: 0 0 20px; }
+  h1 {
+    font: 400 clamp(52px, 9vw, 112px)/.95 var(--serif);
+    letter-spacing: -.02em;
+    margin: 0 0 28px;
+  }
+  .lede { font: 400 clamp(20px, 2.4vw, 26px)/1.45 var(--serif); max-width: 34ch; margin: 0 0 36px; color: var(--ink); }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  .btn {
+    display: inline-flex; align-items: center; gap: 8px;
+    padding: 12px 18px; border: 1px solid var(--ink); border-radius: 999px;
+    font: 500 15px/1 var(--sans); text-decoration: none;
+    transition: background-color .2s ease, color .2s ease;
+  }
+  .btn.primary { background: var(--ink); color: var(--paper); }
+  .btn:hover { background: var(--moss); border-color: var(--moss); color: var(--paper); }
+  .btn[aria-disabled="true"] { opacity: .55; pointer-events: none; border-style: dashed; }
+  .status { margin: 28px 0 0; font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  .status b { color: var(--moss-2); font-weight: 600; }
+
+  section { padding: 64px 0; border-top: 1px solid var(--rule); }
+  .grid { display: grid; grid-template-columns: 220px 1fr; gap: 40px; }
+  .grid > * { min-width: 0; }
+  @media (max-width: 760px) { .grid { grid-template-columns: 1fr; gap: 16px; } .hero { padding-top: 56px; } }
+  h2 { font: 13px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .08em; color: var(--ink-2); margin: 6px 0 0; }
+  h3 { font: 500 24px/1.25 var(--serif); margin: 0 0 8px; }
+  .prose p { margin: 0 0 16px; max-width: 62ch; }
+  .prose p:last-child { margin-bottom: 0; }
+
+  figure { margin: 0; }
+  .diagram { overflow-x: auto; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper-2); padding: 12px; }
+  .diagram svg { display: block; width: 100%; min-width: 640px; height: auto; }
+  figcaption { font: 13px/1.5 var(--mono); color: var(--ink-2); margin-top: 12px; }
+  .bx { fill: var(--paper); stroke: var(--ink-2); stroke-width: 1.25; }
+  .bx.key { stroke: var(--moss); stroke-width: 2; }
+  .wire { fill: none; stroke: var(--ink-2); stroke-width: 1.25; }
+  .wire.soft { stroke-dasharray: 4 4; }
+  .t-name { font: 600 14px var(--sans); fill: var(--ink); }
+  .t-sub { font: 11.5px var(--sans); fill: var(--ink-2); }
+  .t-wire { font: 10.5px var(--mono); fill: var(--ink-2); }
+  .dot { fill: var(--signal); }
+  .arrowhead { fill: var(--ink-2); }
+  @media (prefers-reduced-motion: reduce) { .dot { display: none; } }
+
+  .compare { width: 100%; border-collapse: collapse; font-size: 15px; }
+  .compare th, .compare td { text-align: left; vertical-align: top; padding: 14px 16px 14px 0; border-bottom: 1px solid var(--rule); }
+  .compare th { font: 12px/1.4 var(--mono); text-transform: uppercase; letter-spacing: .06em; color: var(--ink-2); font-weight: 400; }
+  .compare td:first-child { font-weight: 600; width: 22%; }
+  .table-wrap { overflow-x: auto; }
+
+  .decisions { list-style: none; padding: 0; margin: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .decisions li { padding: 22px 24px 22px 0; border-bottom: 1px solid var(--rule); }
+  .decisions li:nth-child(odd) { padding-right: 32px; }
+  @media (max-width: 760px) { .decisions { grid-template-columns: 1fr; } .decisions li:nth-child(odd) { padding-right: 0; } }
+  .decisions .why { color: var(--ink-2); font-size: 15px; margin: 0; }
+  .num { font: 12px var(--mono); color: var(--signal); display: block; margin-bottom: 8px; }
+
+  pre {
+    margin: 0; padding: 20px; border-radius: 10px; overflow-x: auto;
+    background: var(--ink); color: var(--paper);
+    font: 14px/1.7 var(--mono);
+  }
+  pre .c { color: #9aa59e; }
+  @media (prefers-color-scheme: dark) { pre { background: #0b0d0c; color: var(--ink); border: 1px solid var(--rule); } }
+  code { font-family: var(--mono); font-size: .92em; }
+
+  footer { border-top: 1px solid var(--rule); padding: 32px 0 48px; font: 13px/1.6 var(--mono); color: var(--ink-2); }
+  footer .wrap { display: flex; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .tier { fill: var(--paper); stroke: var(--rule); stroke-width: 1.25; }
+  .tier.priv { stroke-dasharray: 5 4; }
+  .t-tier { font: 600 11px var(--mono); fill: var(--ink-2); letter-spacing: .06em; }
+  .t-ip { font: 11px var(--mono); fill: var(--moss-2); }
+  .stat { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px; margin: 0 0 8px; }
+  .stat div { border-top: 1px solid var(--rule); padding-top: 14px; }
+  .stat b { display: block; font: 400 44px/1 var(--serif); color: var(--moss); }
+  .stat span { font: 13px/1.5 var(--mono); color: var(--ink-2); }
+  @media (max-width: 760px) { .stat { grid-template-columns: 1fr; } }
+
+  .bars .base { fill: var(--rule); }
+  .bars .opt { fill: var(--moss); }
+  .bars .t-cat { font: 600 13px var(--sans); fill: var(--ink); }
+  .bars .t-val { font: 12px var(--mono); fill: var(--ink-2); }
+  .bars .t-val.o { fill: var(--moss-2); }
+  .legend { display: flex; gap: 20px; font: 13px/1.4 var(--mono); color: var(--ink-2); margin: 0 0 12px; flex-wrap: wrap; }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 8px; vertical-align: -1px; }
+  .compare td.money { text-align: right; font-family: var(--mono); white-space: nowrap; }
+  .compare th.money { text-align: right; }
+  .compare tfoot td { font-weight: 600; border-bottom: none; }
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="top">
+  <div class="wrap">
+    <a href="../">AD371 · Application Architecture</a>
+    <span>Week 09 · FinOps &amp; cost modeling</span>
+  </div>
+</header>
+
+<main id="main">
+  <div class="wrap hero">
+    <p class="eyebrow">The bill is part of the architecture</p>
+    <h1>Half the bill, same uptime</h1>
+    <p class="lede">A cost model for a 50,000-user web app on AWS, priced line by line from AWS’s own price list, with every optimization you can switch on and off.</p>
+    <div class="actions">
+      <a class="btn primary" href="calculator/">Open the calculator</a>
+      <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week09-finops/README.md">README, prices &amp; QA</a>
+      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
+      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
+    </div>
+    <p class="status"><b>Status:</b> Week 09 calculator live on this site. Prices read from the AWS Price List for us-east-1.</p>
+  </div>
+
+  <section aria-labelledby="why-h">
+    <div class="wrap grid">
+      <h2 id="why-h">Why it matters</h2>
+      <div class="prose">
+        <p>A fast, highly available system that costs more than the business earns has still failed. The usual advice, “turn things off at the weekend”, misses where the money goes: servers sized for a peak that never comes, traffic quietly paying twice to leave through a NAT Gateway, and years of media sitting in the most expensive storage class.</p>
+        <p>So this week starts from a realistic baseline, prices every line from the source, and only then asks what can change without anyone noticing an outage.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="bill-h">
+    <div class="wrap grid">
+      <h2 id="bill-h">The bill</h2>
+      <figure>
+        <div class="stat">
+          <div><b>$1,342</b><span>A month today: four t3.xlarge servers at 18% CPU, a Multi-AZ database, one NAT Gateway, 5 TB in S3.</span></div>
+          <div><b>$665</b><span>A month with the recommended plan, still Multi-AZ, still four servers.</span></div>
+          <div><b>50.5%</b><span>Saved: $677.16 a month. Cost per 10,000 requests falls from $0.89 to $0.44.</span></div>
+        </div>
+        <div class="diagram" style="margin-top:28px">
+          <p class="legend"><span><i style="background:var(--rule)"></i>Baseline</span><span><i style="background:var(--moss)"></i>Recommended plan</span></p>
+          <svg viewBox="0 0 900 276" role="img" aria-labelledby="b-title b-desc">
+            <title id="b-title">Monthly cost by category, before and after</title>
+            <desc id="b-desc">Compute falls from $485.89 to $155.64. Database falls from $374.88 to $263.70. Network falls from $360.06 to $181.88. Storage falls from $121.06 to $63.51. The total falls from $1,341.89 to $664.73 a month.</desc>
+            <g class="bars"><text class="t-cat" x="0" y="42">Compute</text><rect class="base" x="120" y="20" width="680.2" height="16" rx="3"/><text class="t-val" x="808.2" y="33">$485.89</text><rect class="opt" x="120" y="40" width="217.9" height="16" rx="3"/><text class="t-val o" x="345.9" y="53">$155.64</text><text class="t-cat" x="0" y="106">Database</text><rect class="base" x="120" y="84" width="524.8" height="16" rx="3"/><text class="t-val" x="652.8" y="97">$374.88</text><rect class="opt" x="120" y="104" width="369.2" height="16" rx="3"/><text class="t-val o" x="497.2" y="117">$263.70</text><text class="t-cat" x="0" y="170">Network</text><rect class="base" x="120" y="148" width="504.1" height="16" rx="3"/><text class="t-val" x="632.1" y="161">$360.06</text><rect class="opt" x="120" y="168" width="254.6" height="16" rx="3"/><text class="t-val o" x="382.6" y="181">$181.88</text><text class="t-cat" x="0" y="234">Storage</text><rect class="base" x="120" y="212" width="169.5" height="16" rx="3"/><text class="t-val" x="297.5" y="225">$121.06</text><rect class="opt" x="120" y="232" width="88.9" height="16" rx="3"/><text class="t-val o" x="216.9" y="245">$63.51</text></g>
+          </svg>
+        </div>
+        <figcaption>Monthly cost by category. Load balancer, DNS and monitoring are the same in both and left out.</figcaption>
+      </figure>
+    </div>
+  </section>
+
+  <section aria-labelledby="lev-h">
+    <div class="wrap grid">
+      <h2 id="lev-h">Five changes</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Change</th><th>What it costs in risk or effort</th><th class="money">Saves a month</th></tr></thead>
+            <tbody>
+              <tr><td>Right-size to 4 × t4g.large on a 1-year Savings Plan</td><td>A one-year commitment and arm64 images. The fleet runs at 36% CPU, 48% with one server lost, and the burst credits that costs are on the bill.</td><td class="money">$330.25</td></tr>
+              <tr><td>Database to db.m6g.large, reserved for a year</td><td>Same size, same standby in a second AZ. One maintenance window to switch.</td><td class="money">$111.18</td></tr>
+              <tr><td>CloudFront in front of media</td><td>Changed files need a new name or an invalidation. Faster for distant users.</td><td class="money">$95.92</td></tr>
+              <tr><td>S3 gateway endpoint</td><td>None. It’s free, and S3 traffic stops paying the NAT’s $0.045 per GB.</td><td class="money">$82.94</td></tr>
+              <tr><td>Cold objects to Glacier Instant Retrieval</td><td>Reads stay instant but cost $0.03 per GB, with a 90-day minimum.</td><td class="money">$56.87</td></tr>
+            </tbody>
+            <tfoot><tr><td>Together</td><td>They don’t overlap, so the savings add up.</td><td class="money">$677.16</td></tr></tfoot>
+          </table>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="dec-h">
+    <div class="wrap grid">
+      <h2 id="dec-h">Decisions</h2>
+      <ol class="decisions">
+        <li><span class="num">01</span><h3>Prices from the source</h3><p class="why">Every unit price was read from the AWS Price List files and is stored with the file’s version and usage type, so anyone can find the same row and check it.</p></li>
+        <li><span class="num">02</span><h3>The hidden lines are lines</h3><p class="why">NAT hours, its public IP, $0.045 for every GB it processes, cross-AZ traffic billed both ways and tiered egress each get their own row, because that’s where estimates usually go wrong.</p></li>
+        <li><span class="num">03</span><h3>Availability isn’t a lever</h3><p class="why">There’s no switch for a single-AZ database or Spot servers. The calculator lets you drop to one server so you can see the price, then flags it as a single point of failure.</p></li>
+        <li><span class="num">04</span><h3>Commit for a year, not three</h3><p class="why">One-year, no-upfront Savings Plans and reserved instances take most of the discount without locking a young architecture in place.</p></li>
+        <li><span class="num">05</span><h3>Money in whole cents</h3><p class="why">Every line is rounded once and totals add cents, so the optimized cost plus the savings always equals the baseline, to the cent, whatever you switch.</p></li>
+        <li><span class="num">06</span><h3>Nothing to break at runtime</h3><p class="why">Plain TypeScript and SVG, three files, no third-party scripts and a strict content policy. Pages builds it from a tested commit.</p></li>
+      </ol>
+    </div>
+  </section>
+
+  <section id="qa" aria-labelledby="qa-h">
+    <div class="wrap grid">
+      <h2 id="qa-h">QA</h2>
+      <div>
+        <div class="table-wrap">
+          <table class="compare">
+            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <tbody>
+              <tr><td>Baseline</td><td>Sums every line</td><td>$1,341.89, checked line by line in tests</td></tr>
+              <tr><td>Live update</td><td>Totals, chart and table change as you switch</td><td>On every input, no reload</td></tr>
+              <tr><td>Integrity</td><td>Optimized + savings = baseline</td><td>Exact, for every lever and the full plan</td></tr>
+              <tr><td>Edge inputs</td><td>No NaN, no broken layout</td><td>Zero, negative, text and 10 million users all stay finite; unit costs show “—” at zero</td></tr>
+              <tr><td>Reset</td><td>Back to baseline</td><td>Every control and $1,341.89</td></tr>
+              <tr><td>Layout</td><td>1920 × 1080 and phone</td><td>No sideways scroll; the line items stack into labelled rows on a phone</td></tr>
+              <tr><td>Console</td><td>Clean</td><td>No errors or warnings; three requests, no 404s</td></tr>
+            </tbody>
+          </table>
+        </div>
+        <div class="prose" style="margin-top:20px"><p>34 tests cover the model, including every lever on its own and inputs designed to break it. CI runs them, the type check and the build on every pull request.</p></div>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="ai-h">
+    <div class="wrap grid">
+      <h2 id="ai-h">Built with AI, audited by hand</h2>
+      <div class="prose">
+        <!-- Keep this true: update after the audit findings are verified. -->
+        <p>An AI assistant drafted the model and the calculator, and pulled the prices from AWS’s price list files rather than from memory. Checking its work against the source is what kept the bill honest: the brief’s 2,000 IOPS turn out to be free at this storage size, and the smaller servers cost burst credits that a quick estimate would leave out.</p>
+        <p>The prompts and findings are in the <a href="https://github.com/givecoffee/AD371/blob/main/week09-finops/README.md#ai-disclosure-and-prompt-appendix">README’s AI disclosure</a>.</p>
+      </div>
+    </div>
+  </section>
+
+  <section aria-labelledby="take-h">
+    <div class="wrap grid">
+      <h2 id="take-h">The balance</h2>
+      <div class="prose">
+        <p>Most of the saving came from paying for what the app uses, not from cutting what keeps it up. The database keeps its standby, the fleet can lose a server and stay under 80% CPU, and the only new risk is a one-year commitment.</p>
+        <p>Cost per user is now a number the team can watch, next to latency and uptime.</p>
+      </div>
+    </div>
+  </section>
+</main>
+
+<footer>
+  <div class="wrap">
+    <span>FinOps cost model · AD371 Week 09</span>
+    <a href="https://github.com/givecoffee">github.com/givecoffee</a>
+  </div>
+</footer>
+</body>
+</html>
