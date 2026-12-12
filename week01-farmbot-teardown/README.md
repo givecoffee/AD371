@@ -50,6 +50,7 @@ The setting shaped these.
 | Separate `ingest` / `data` networks, both internal | Sensors can't reach the database, and the API can't reach the broker. Only the API has a host port, on `127.0.0.1`. |
 | Per-service DB roles: `rootzone_writer` (insert only), `rootzone_api` (read + edit thresholds only) | A compromised API can't insert fake readings or delete history; a compromised worker can't read or change thresholds. |
 | Per-service Docker secrets, non-root, read-only filesystem, `cap_drop: ALL`, images tagged by git SHA | Each container gets only the passwords it uses, and the image that's running can be traced to a commit. |
+| Public copy behind a Cloudflare Tunnel, with `READ_ONLY=true` | The server opens no web ports, and visitors can watch the tanks but not change their targets. The API refuses edits itself; hiding the form is only the visible part. |
 
 ### Deliberately deferred: actuation
 
@@ -87,6 +88,10 @@ docker compose -f compose.yaml -f compose.admin.yaml up -d rabbitmq
 
 Stop: `docker compose down`. Wipe data: `docker compose down -v`.
 
+### On a public server
+
+[`docs/DEPLOY.md`](docs/DEPLOY.md) puts rootzone on my VPS at rootzone.raemaffei.com: SSH keys only, a firewall that allows only SSH, Docker, and a Cloudflare Tunnel so no web port is open. `compose.prod.yaml` adds the tunnel, publishes no host ports and turns on read-only mode. Locally nothing changes: the threshold editor stays on unless `READ_ONLY=true`.
+
 ## Tests
 
 ```sh
@@ -95,7 +100,9 @@ sh scripts/test-integration.sh   # all tests against a throwaway Postgres built 
 npm run typecheck
 ```
 
-43 tests cover message validation (every malformed case above), threshold rules, the worker against real Postgres (redelivery, spoofing, unknown device, database outage), and the API (field errors, CSRF/Origin checks, body limits, no error leakage, SSE and the stream cap).
+CI ([`week01-ci.yml`](../.github/workflows/week01-ci.yml)) runs all of these on every pull request that touches this folder, then starts the production stack and checks that it publishes no host ports, refuses threshold edits, passes the broker ACL check and prunes only old readings.
+
+57 tests cover message validation (every malformed case above), threshold rules, the worker against real Postgres (redelivery, spoofing, unknown device, database outage), the API (field errors, CSRF/Origin checks, body limits, no error leakage, SSE and the stream cap) and public read-only mode (edits refused before the body is read, a mistyped setting stops startup).
 
 ## QA
 
@@ -126,7 +133,7 @@ My run on my own Windows computer (Git Bash, Docker Desktop), in Chrome and Fire
 ```
 broker/          RabbitMQ config + plugins (users/permissions are generated into secrets/)
 db/init/         schema, CHECK limits, seed tanks, per-service roles
-scripts/         init-secrets.mjs · up.sh · test-integration.sh
+scripts/         init-secrets.mjs · up.sh · test-integration.sh · prune.sh
 src/shared/      zod schemas + limits used by worker, API and browser; fail-fast config
 src/sensor/      one simulated probe per container
 src/worker/      broker → Postgres, idempotent, notify on commit
@@ -134,5 +141,6 @@ src/api/         Hono: REST + SSE, serves the built dashboard
 src/acl-check/   broker permission gate
 src/web/         vanilla TS + Vite dashboard, hand-built SVG sparklines, mapping page
 test/            vitest unit + integration tests
-docs/            analysis, AI disclosure, QA run sheet
+docs/            analysis, AI disclosure, QA run sheet, deploy guide
+compose.prod.yaml   public server: Cloudflare Tunnel, no host ports, read-only
 ```

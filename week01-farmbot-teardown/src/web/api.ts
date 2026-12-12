@@ -39,7 +39,7 @@ async function json<T>(res: Response): Promise<T> {
 }
 
 export const api = {
-  devices: () => fetch("/api/devices").then((r) => json<{ devices: DeviceRow[] }>(r)),
+  devices: () => fetch("/api/devices").then((r) => json<{ devices: DeviceRow[]; read_only?: boolean }>(r)),
   history: (id: string, minutes: number) =>
     fetch(`/api/devices/${encodeURIComponent(id)}/readings?minutes=${minutes}`).then((r) =>
       json<{ points: HistoryPoint[] }>(r),

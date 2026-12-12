@@ -36,6 +36,10 @@ The whole `week01-farmbot-teardown/` folder and scaffold, built in the plan's or
 3. Hono API with SSE. **Check:** the real API process streamed readings committed by the worker code (`curl -N /api/stream`).
 4. Dashboard, threshold form, mapping page. **Check:** Playwright in headless Chromium (console, network, three viewports, form edge cases, double-click).
 
+### Later: the public copy on my server
+
+When I asked to put rootzone on my RackNerd VPS behind Cloudflare, Claude wrote the read-only mode (API and dashboard), `compose.prod.yaml` with the Cloudflare Tunnel, `scripts/prune.sh`, the Week 01 CI workflow and [`DEPLOY.md`](DEPLOY.md), in [PR #113](https://github.com/givecoffee/AD371/pull/113). **Check:** CI runs the tests and starts the production stack to prove it publishes no host ports and refuses edits. The steps on the server and in my Cloudflare account are mine to do.
+
 ## Claude's mistakes and fixes
 
 What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review and Claude's audit below.

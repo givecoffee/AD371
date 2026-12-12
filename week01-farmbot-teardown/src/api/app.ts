@@ -13,6 +13,8 @@ export interface AppDeps {
   hub: EventEmitter & { listening: boolean };
   maxStreams?: number;
   heartbeatMs?: number;
+  /** Public mode: visitors can watch but nothing can be changed. */
+  readOnly?: boolean;
 }
 
 /** Host of an Origin header, or null for "null"/garbage (which then fails the check). */
@@ -26,7 +28,7 @@ function originHost(origin: string): string | null {
 
 const DEVICE_COLUMNS = "id, name, ph_min, ph_max, ec_min, ec_max, temp_min, temp_max, updated_at";
 
-export function createApp({ db, hub, maxStreams = 50, heartbeatMs = 15_000 }: AppDeps) {
+export function createApp({ db, hub, maxStreams = 50, heartbeatMs = 15_000, readOnly = false }: AppDeps) {
   const app = new Hono();
   let openStreams = 0;
 
@@ -75,7 +77,7 @@ export function createApp({ db, hub, maxStreams = 50, heartbeatMs = 15_000 }: Ap
          ) r ON true
         ORDER BY d.id`,
     );
-    return c.json({ devices: rows });
+    return c.json({ devices: rows, read_only: readOnly });
   });
 
   // History for the sparklines, averaged into ≤300 points whatever the window.
@@ -113,6 +115,11 @@ export function createApp({ db, hub, maxStreams = 50, heartbeatMs = 15_000 }: Ap
 
   app.patch(
     "/api/devices/:id",
+    // Public mode refuses before the body is read, so no input reaches validation or SQL.
+    async (c, next) => {
+      if (readOnly) return c.json({ error: "read_only" }, 403);
+      await next();
+    },
     bodyLimit({ maxSize: 2048, onError: (c) => c.json({ error: "payload_too_large" }, 413) }),
     async (c) => {
       // Cheap CSRF defenses for an unauthenticated week-01 API: browsers can't
