@@ -12,7 +12,7 @@ FirstFrost started with two growing problems in two places.
 
 **At home in Seattle**, I grow superhot peppers: Carolina Reapers and other varieties that are really tropical perennials. They need a long warm season, cold nights well above freezing damage them, and here they spend the winter indoors under lights. The hard part is timing and care: when to start seeds, when to bring plants in, and what each plant needs for light and nutrients. That's what the FirstFrost app is for.
 
-**At a family farm somewhere else**, there's a greenhouse with hydroponic reservoirs and automated watering and nutrient systems. I'm usually not there, and much of the work happens over a weak internet connection. The hard part there is knowing when a reservoir's pH, nutrient strength (EC) or water temperature drifts, or when a sensor goes quiet, **before the plants show it**.
+**At a family farm further away (remote)**, there's a greenhouse with hydroponic reservoirs and automated watering and nutrient systems. I'm usually not there, and much of the work happens over a weak internet connection. The hard part there is knowing when a reservoir's pH, nutrient strength (EC) or water temperature drifts, or when a sensor goes quiet, **before the plants show it**.
 
 rootzone is the second problem. For the Week 01 teardown I studied how the [FarmBot Web App](https://github.com/FarmBot/Farmbot-Web-App) moves data from a device to a browser, then rebuilt that subsystem for the farm's tanks.
 
