@@ -262,7 +262,7 @@
         <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the images and the compose changes and tested them. The audit found where a first draft looked right and wasn't: a build context that would have shipped the database passwords, a size cut that cut nothing, and a load-balancer retry cap that dropped requests mid-update.</p>
-        <p>What Claude proposed, and the 7 mistakes Claude made with how each was caught and fixed, are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/production-images.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-3">Prompt 3</a> in the rebuild prompts.</p>
+        <p>What Claude proposed, the 7 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/production-images.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-3">Prompt 3</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-04">rebuild spec</a>.</p>
       </div>
     </div>

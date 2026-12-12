@@ -183,9 +183,21 @@ For each finding: what the AI produced, why it's a problem, what you changed (li
 If something was right, say what you checked and how.
 -->
 
+No problems from runs on my own hardware are on record for this week. Claude's audit against this checklist is in the next section, kept apart from my own findings until I confirm them.
+
+### Claude's audit against my checklist
+
+Claude went through the checklist above after the build, by reading the code and docs; Claude's workspace couldn't run Docker, so none of it was run against the stack. These are Claude's findings, not mine, until I confirm them. **Open** marks something that isn't fixed yet.
+
+- **Big-bang:** the roadmap moves one domain at a time and keeps the monolith running; the cutover is a gateway reload, and rolling back is one command.
+- **Unified ingress:** only the gateway publishes a port, on 127.0.0.1, and the dashboard calls same-origin `/api/...` paths only.
+- **Dual-write and data decoupling:** the two services have separate databases on separate networks, and only the sync worker joins both. A legacy order reaches inventory through the outbox and the sync, and a negative legacy count becomes a backorder. The rollback limit after cutover is stated in the roadmap.
+- **Tool viability:** each row in "Tools evaluated" matches what the tool's own documentation says it does, and Application Migration Service is described as a rehost that can't split out a domain.
+- No problem found.
+
 ### Claude's mistakes and fixes
 
-What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review.
+What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review and Claude's audit above.
 
 | #   | What Claude got wrong                                                                                                                                                                                                                                   | How it was caught                                                                                                                                   | Fix                                                                                                                                                                         |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

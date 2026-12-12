@@ -186,9 +186,21 @@ For each finding: what the AI produced, why it's a problem, what you changed (li
 If something was right, say what you checked and how.
 -->
 
+No problems from runs on my own hardware are on record for this week. Claude's audit against this checklist is in the next section, kept apart from my own findings until I confirm them.
+
+### Claude's audit against my checklist
+
+Claude went through the checklist above after the build, by reading the code and docs; it also ran the page's tests and checked prices against AWS's price files. These are Claude's findings, not mine, until I confirm them. **Open** marks something that isn't fixed yet.
+
+- **Pricing check:** Claude compared 12 line items with AWS's own Price List files for us-east-1, the same files and versions the page cites: S3 Standard's three storage tiers, Standard-IA and Glacier Instant Retrieval storage and retrieval, PUT and GET requests, the four internet egress tiers, cross-AZ transfer, the public IPv4 address, and CloudFront's egress tiers and HTTPS requests. All match. Not checked: EC2, RDS, the NAT Gateway and the Savings Plans, whose price files are too large to fetch in Claude's workspace, so those still need the AWS Pricing Calculator.
+- **Hidden egress and NAT tax:** the $0.045 per GB NAT processing fee is billed, with the gateway's hourly charge and its public IPv4 address; cross-AZ traffic is billed on both sides, $0.01 each way. A unit test covers the NAT lines.
+- **Availability safeguards:** no lever drops Multi-AZ or puts anything on Spot. An instance count of 1 is allowed, but the page flags it (unit test "flags a single instance"). The single NAT Gateway sits in one AZ; the README says so, and the page can price one per AZ.
+- **Formula and math:** savings is worked out as baseline minus optimized, so the two always add up, and the Savings Plan and reserved rates come from their own price files, not a percentage off. Claude ran the 34 unit tests (all pass) and 4,000 extra cases with empty, negative, huge and non-number inputs: no NaN anywhere.
+- No problem found.
+
 ### Claude's mistakes and fixes
 
-What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review.
+What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review and Claude's audit above.
 
 | #   | What Claude got wrong                                                                                                                                                                                                                       | How it was caught                                                                                                | Fix                                                                                                                                                              |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |

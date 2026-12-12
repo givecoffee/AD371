@@ -240,7 +240,7 @@
         <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the first version. The audit that followed looked for the places generated auth code tends to be wrong: what the database role is allowed to do, what error messages give away, and what ships in the build.</p>
-        <p>What Claude proposed, and the 5 mistakes Claude made with how each was caught and fixed, are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/accounts-and-roles.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-1">Prompt 1</a> in the rebuild prompts.</p>
+        <p>What Claude proposed, the 5 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/accounts-and-roles.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-1">Prompt 1</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-02">rebuild spec</a>.</p>
       </div>
     </div>

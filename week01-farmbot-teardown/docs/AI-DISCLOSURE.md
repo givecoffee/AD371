@@ -38,7 +38,7 @@ The whole `week01-farmbot-teardown/` folder in one session, built in the plan's 
 
 ## Claude's mistakes and fixes
 
-What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review.
+What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review and Claude's audit below.
 
 | # | What Claude got wrong | How it was caught | Fix |
 |---|---|---|---|
@@ -47,9 +47,9 @@ What Claude got wrong or missed while building this, how each one was caught, an
 | 3 | **Bug.** The form only showed "min ≥ max" after every other error was fixed. Zod skips refinements while any field is invalid. | Claude's Playwright run of the form's edge cases. | Each min/max refinement uses zod's `when` option, plus a test. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
 | 4 | **Bug.** At 390 px the whole page scrolled sideways. The rejected-readings table stretched its grid column (`min-width: auto`). | Claude's Playwright run at three viewports. | `main > * { min-width: 0 }`; the table scrolls in its own region. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
 | 5 | **Bug.** The hidden toast's empty box peeked above the bottom edge and covered a chart on mobile. Inputs without errors stretched taller than inputs with errors. | Claude's Playwright run at three viewports. | `visibility: hidden` when idle; `align-content: start` on fields. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
-| 6 | **Bug.** The API's host port was hard-coded to 8080. | Fixed after the first runs on my own computers, since Docker couldn't run in Claude's workspace. | The host port is `API_PORT`, default 8080. [Commit cc96f71](https://github.com/givecoffee/AD371/pull/12/commits/cc96f71efe82c3f8fed929800cfc2679556c9884ed5c79f04758ee94dfda8892) |
-| 7 | **Bug.** The worker declared the readings queue itself, though its own comment says the broker definitions declare the queue and the worker only consumes. | Fixed after the first runs on my own computers. | The worker declares the queue passively: it only checks that the queue exists. [Commit 0d12c4a](https://github.com/givecoffee/AD371/pull/12/commits/0d12c4a84933d3c9c69eaa724b09266fcfc973ce206e7d3907457f0a1710a9fb) |
-| 8 | **Bug.** `test-integration.sh` assumed a Unix shell. Under Git Bash on Windows, Docker got a Unix-style host path and the shell rewrote container paths like `/run/secrets`. | Fixed after the first runs on my own computers. | The script gives Docker a Windows path when there is one and turns off the path rewriting; both do nothing on macOS and Linux. [Commit 77f36c3](https://github.com/givecoffee/AD371/pull/12/commits/77f36c34c662a7cc01beb0c293e6c5b9cca1c441fcfb19df03ac3bbfeb21c0ce) |
+| 6 | **Bug.** The API's host port was hard-coded to 8080. | I found it running the stack on my own Windows computer, since Docker couldn't run in Claude's workspace (my finding 1 below). | The host port is `API_PORT`, default 8080. [Commit cc96f71](https://github.com/givecoffee/AD371/pull/12/commits/cc96f71efe82c3f8fed929800cfc2679556c9884ed5c79f04758ee94dfda8892) |
+| 7 | **Bug.** The worker declared the readings queue itself, though its own comment says the broker definitions declare the queue and the worker only consumes. | I found it running the stack on my own Windows computer (my finding 2 below). | The worker declares the queue passively: it only checks that the queue exists. [Commit 0d12c4a](https://github.com/givecoffee/AD371/pull/12/commits/0d12c4a84933d3c9c69eaa724b09266fcfc973ce206e7d3907457f0a1710a9fb) |
+| 8 | **Bug.** `test-integration.sh` assumed a Unix shell. Under Git Bash on Windows, Docker got a Unix-style host path and the shell rewrote container paths like `/run/secrets`. | I found it running the tests under Git Bash on my own Windows computer (my finding 3 below). | The script gives Docker a Windows path when there is one and turns off the path rewriting; both do nothing on macOS and Linux. [Commit 77f36c3](https://github.com/givecoffee/AD371/pull/12/commits/77f36c34c662a7cc01beb0c293e6c5b9cca1c441fcfb19df03ac3bbfeb21c0ce) |
 | 9 | **Bug.** The page's Content Security Policy forbids `eval`. Zod 4 probes for it to compile faster validators; the probe is caught, but Chrome still reported a CSP issue. | Chrome's Issues panel on the dashboard. | `z.config({ jitless: true })`, set in a file the dashboard imports first, before any schema is built. [Commit 859986f](https://github.com/givecoffee/AD371/pull/12/commits/859986fdacede00e887028206eab4d998838efd8e392a3cfc4b1b40dc39718d4) |
 
 ## My verification (Rae)
@@ -65,8 +65,17 @@ _What I verified, corrected or customized myself._
 - [ ] FarmBot claims in `docs/ANALYSIS.md`: verified / corrected against source
 - [ ] Anything I changed or customized:
 
-**Findings:**
+**Findings:** three things broke when I ran the stack on my own Windows computer, which Docker couldn't do in Claude's workspace. Each is also in Claude's mistakes above.
 
-1.
-2.
-3.
+1. **Port 8080 was already taken**, so the API couldn't publish its port and the stack didn't start. Claude had hard-coded the host port. It's now `API_PORT`, default 8080. [Commit cc96f71](https://github.com/givecoffee/AD371/pull/12/commits/cc96f71efe82c3f8fed929800cfc2679556c9884ed5c79f04758ee94dfda8892)
+2. **The worker couldn't consume.** It declared the readings queue itself, which needs configure rights its broker login doesn't have, though its own comment says the broker definitions declare the queue. It now declares the queue passively, which only checks that it exists. [Commit 0d12c4a](https://github.com/givecoffee/AD371/pull/12/commits/0d12c4a84933d3c9c69eaa724b09266fcfc973ce206e7d3907457f0a1710a9fb)
+3. **The integration tests failed under Git Bash.** The script assumed a Unix shell: Docker got a Unix-style host path, and Git Bash rewrote container paths like `/run/secrets`. The script now gives Docker a Windows path when there is one and turns off the path rewriting. [Commit 77f36c3](https://github.com/givecoffee/AD371/pull/12/commits/77f36c34c662a7cc01beb0c293e6c5b9cca1c441fcfb19df03ac3bbfeb21c0ce)
+
+## Claude's audit against my checklist
+
+Claude went through the checklist above after the build, by reading the code and docs; Claude's workspace couldn't run Docker, so none of it was run against the stack. These are Claude's findings, not mine, until I confirm them. **Open** marks something that isn't fixed yet.
+
+- **Trust rule:** the worker takes the device from the routing key, which the broker's topic permissions tie to each probe's login, and rejects a reading whose own `device_id` disagrees ([readings.ts](../src/shared/readings.ts)). It matches the claim.
+- **Grants:** the writer can only insert readings and rejected readings and read the one column (`reading_id`) its duplicate check needs; the API can read and can update only a device's name and thresholds ([02-roles.sh](../db/init/02-roles.sh)). Each grant matches what the service does.
+- **Open, likely bug: "dead-letter after 5 failed deliveries" probably never happens.** The worker nacks a failed message with requeue, and the queue relies on `x-delivery-limit: 5`. On RabbitMQ 4, which this stack runs, a requeued nack doesn't raise the delivery count; only a consumer that disconnects without acking does. FirstFrost hit exactly this ([frost-check queue, row 1](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/frost-check-queue.md#claudes-mistakes-and-fixes)). So a reading that fails for a reason other than an unknown device or a failed CHECK would be retried forever instead of moving to `rootzone.readings.dlq`. Not run. To see it: revoke `INSERT` on `readings` from `rootzone_writer`, publish one reading, and watch the dead-letter queue stay empty while the worker log repeats.
+- The other items (a clean start, the broker ACL check, the RabbitMQ UI, the integration tests on the Mac and the FarmBot claims) need the running stack or my own reading, so Claude left them for me.
