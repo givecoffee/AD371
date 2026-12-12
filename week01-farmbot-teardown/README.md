@@ -2,6 +2,8 @@
 
 **Live readings from remote hydroponic reservoirs, built by tearing down how FarmBot gets data from a device to a browser.**
 
+**Live demo:** [rootzone.raemaffei.com](https://rootzone.raemaffei.com), read-only.
+
 AD371 Week 01 · Architectural Analysis, AI-Assisted Prototyping & QA · part of the [FirstFrost](https://github.com/givecoffee/firstfrost) project.
 
 ---
