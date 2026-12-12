@@ -213,7 +213,7 @@ th, td { text-align: left; padding: .55rem .8rem; border-bottom: 1px solid var(-
 th { color: var(--ink-2); font-weight: 600; background: var(--paper); position: sticky; top: 0; }
 tbody tr:last-child td { border-bottom: 0; }
 td.excerpt code { word-break: break-all; color: var(--ink-2); }
-td:nth-child(-n+3) { white-space: nowrap; }
+.rejected-table td:nth-child(-n+3) { white-space: nowrap; }
 
 /* ---------- dialog ---------- */
 
@@ -254,7 +254,35 @@ legend { font-weight: 650; padding: 0 .3rem; }
 .prose { max-width: 72ch; }
 .prose h2 { margin: 2rem 0 .5rem; font-size: 1.2rem; }
 .prose p, .prose li { color: var(--ink-2); }
-.map-table td:first-child, .map-table th:first-child { white-space: nowrap; }
+
+/* Fixed layout with set column widths, so long FarmBot descriptions wrap instead of
+   stretching one column off-screen. The frame only scrolls if a single word can't fit. */
+.map-frame { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r); background: var(--card); }
+.map-table { table-layout: fixed; }
+.map-table .c-role { width: 9rem; }
+.map-table .c-farmbot { width: 30%; }
+.map-table .c-rootzone { width: 22%; }
+.map-table th, .map-table td { overflow-wrap: break-word; }
+.map-table tbody th { position: static; background: transparent; color: var(--ink); }
+
+/* Below tablet width each row becomes a card: the role as its heading, then
+   each column as a labelled block. The column headers stay for screen readers. */
+@media (max-width: 760px) {
+  .map-frame { overflow: visible; border: 0; border-radius: 0; background: none; }
+  .map-table, .map-table tbody, .map-table tr, .map-table th, .map-table td { display: block; }
+  .map-table thead {
+    position: absolute; width: 1px; height: 1px; overflow: hidden;
+    clip-path: inset(50%); white-space: nowrap;
+  }
+  .map-table tbody { display: grid; gap: .75rem; }
+  .map-table tbody tr { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding-bottom: .35rem; }
+  .map-table tbody th { font-size: 1rem; padding: .7rem .9rem .5rem; border-bottom: 1px solid var(--line); }
+  .map-table td { border-bottom: 0; padding: .5rem .9rem 0; }
+  .map-table td::before {
+    content: attr(data-label); display: block; margin-bottom: .1rem;
+    font-size: .75rem; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; color: var(--ink-3);
+  }
+}
 
 @media (max-width: 520px) {
   .conn { margin-left: 0; }
