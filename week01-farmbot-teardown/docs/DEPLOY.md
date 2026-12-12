@@ -228,10 +228,11 @@ The sensors write about 130,000 rows a day and the dashboard never shows more th
 
 ```sh
 sudo apt install -y cron && sudo systemctl enable --now cron
-crontab -e
-# add this line:
-20 4 * * * cd $HOME/ad371/week01-farmbot-teardown && sh scripts/prune.sh >> $HOME/rootzone-prune.log 2>&1
+( crontab -l 2>/dev/null; echo '20 4 * * * cd $HOME/ad371/week01-farmbot-teardown && sh scripts/prune.sh >> $HOME/rootzone-prune.log 2>&1' ) | crontab -
+crontab -l
 ```
+
+The image has no text editor either, so this adds the line without opening `crontab -e`. Run it once; running it again adds a second copy. `crontab -l` should show the line.
 
 There are no backups, on purpose: every reading comes from the simulated sensors, so there's nothing to lose.
 
@@ -263,4 +264,5 @@ cloudflared is pinned in `compose.prod.yaml`. To update it, raise the tag there 
 | Page loads, but the dot says the stream is down | `docker compose logs api worker`; the worker or Postgres isn't healthy. |
 | `too_many_streams` | The API allows 50 live viewers at once. Raise `maxStreams` in `src/api/app.ts`, or add a Cloudflare rate-limiting rule for `/api/stream` if someone is opening them on purpose. |
 | `crontab: command not found` | The minimized image has no cron. Install it as step 10 shows. |
+| `crontab -e`: `Couldn't find an editor!` | The minimized image has no editor. Use the one-line `crontab -` command in step 10. |
 | `ssh: Permission denied (publickey)` | The key isn't the one in `authorized_keys`. Get in through the RackNerd console and check `/home/rae/.ssh/authorized_keys`. |
