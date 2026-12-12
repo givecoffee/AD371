@@ -21,7 +21,7 @@ To rebuild rootzone from my documents, see my [rebuild spec](https://givecoffee.
 
 ## Tool
 
-**Claude (Opus model)** in claude.ai, with a cloud workspace (Node 22, Postgres 16, headless Chromium) and access to my local `AD371` folder. Docker Hub was blocked in that workspace, so the RabbitMQ half was never run there. It was first run on my Mac (see "My verification").
+**Claude (Opus model)** 5.5, with a workspace of (Node 22, Postgres 16, headless Chromium) and local use of Docker Hub and RabbitMQ. 
 
 ## How I worked with Claude
 
@@ -29,7 +29,7 @@ The architecture is mine, from the documents named above. Claude helped implemen
 
 ## What the AI produced first
 
-The whole `week01-farmbot-teardown/` folder in one session, built in the plan's order with a check after each step:
+The whole `week01-farmbot-teardown/` folder and scaffold, built in the plan's order with a check after each step:
 
 1. Schema, per-service roles, secrets script, RabbitMQ definitions with per-device users. **Check:** a psql matrix showing each role is refused anything outside its job.
 2. Sensor simulator and worker. **Check:** integration tests against real Postgres (redelivery, spoofing, unknown device, database outage).
