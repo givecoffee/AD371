@@ -12,8 +12,8 @@ The design source for rootzone is my FirstFrost documents: the rootzone project 
 | Live updates | Server-Sent Events to the browser with a heartbeat. The browser never talks to the broker, unlike FarmBot. | rootzone project context |
 | Scope | Read-only for now; actuation (pumps, dosing) deferred until access control and queued jobs exist. | rootzone project context |
 | Hosting | Self-hosted on my own VPS with Docker Compose behind Cloudflare and Caddy; non-root, read-only containers with Docker secrets. | FirstFrost decision log |
-| Build | Rebuild fresh rather than recover an old copy; Hono for the API; the name rootzone. | My answers below |
-| Purpose | Grounded in my superhot peppers in Seattle and automatic watering and nutrients at a family farm. | My prompt below |
+| Build | Rebuild fresh rather than recover an old copy; Hono for the API; the name rootzone. | My answers in the design chat |
+| Purpose | Grounded in my superhot peppers in Seattle and automatic watering and nutrients at a family farm. | My own goals for the project |
 
 Claude proposed these and I reviewed and kept them: a quorum queue that dead-letters after 5 failed deliveries, Postgres `LISTEN/NOTIFY` to feed the stream, the 30-second stale threshold and 15-second heartbeat, shared zod schemas for worker, API and form, separate `ingest` and `data` networks, the exact per-service database grants, and a vanilla TypeScript dashboard with hand-built sparklines.
 
@@ -23,18 +23,9 @@ To rebuild rootzone from my documents, see my [rebuild spec](https://givecoffee.
 
 **Claude (Opus model)** in claude.ai, with a cloud workspace (Node 22, Postgres 16, headless Chromium) and access to my local `AD371` folder. Docker Hub was blocked in that workspace, so the RabbitMQ half was never run there. It was first run on my Mac (see "My verification").
 
-## Prompts
+## How I worked with Claude
 
-This session's prompts, verbatim:
-
-1. _(Pasted the Week 01–02 plan.)_
-2. Answers to Claude's multiple-choice questions:
-   - "Week 01 FarmBot prototype: rebuild it fresh … or recover the old copy?" → **Rebuild**
-   - "Which API framework should the Week 01 prototype use?" → **Hono**
-   - "Week 02 FirstFrost styling …?" → **Plain CSS + ADR note**, then **Plain CSS now, ADR-007 later**
-   - "What should the Week 01 prototype be called?" → **rootzone**
-3. > FirstFrost has a personal journey, helping people with growing super hot carolina (and other type) peppers during the seattle cold as well as helping with automatic watering / nutrient systems at a family farm in a different location.
-4. > let's execute this plan and include all of this in the README/context for the project
+The architecture is mine, from the documents named above. Claude helped implement it: I gave it my plan, answered its questions on rebuilding versus recovering, the API framework and the name, and it built the folder; I review what it produces. The specifics it proposed are listed above under "Claude proposed these and I reviewed and kept them". To rebuild rootzone, see my [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-01).
 
 ## What the AI produced first
 

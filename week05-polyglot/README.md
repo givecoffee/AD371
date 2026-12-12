@@ -109,9 +109,8 @@ BASE=http://127.0.0.1:8080 COMPOSE="docker compose -f compose.yaml -f compose.de
 | Whole script and tests | All pass | 36/36 checks, 63/63 tests |
 | DevTools and UI heuristics | Clean | To check on the recorded run |
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-05.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/gardens-and-journals.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/gardens-and-journals.md).
 
 ## AI use
 
-Prompts, Claude's pre-check findings with repros, and my own schema audit are in FirstFrost
-`docs/ai-disclosure/week-05.md`.
+The architecture is mine, from my FirstFrost design documents and my [MVP repo](https://github.com/givecoffee/firstfrostmvp), where I first built the spaces, plants and logs model on Postgres. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/gardens-and-journals.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/gardens-and-journals.md). To rebuild it, see [Prompt 4](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-4) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-05).

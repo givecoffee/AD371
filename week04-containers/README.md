@@ -67,9 +67,8 @@ docker compose down                                            # stop; add -v to
 | Limits and read-only filesystems | Applied | Applied on every service |
 | DevTools | Clean | To check on the recorded run |
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-04.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/production-images.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/production-images.md).
 
 ## AI use
 
-Prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
-`docs/ai-disclosure/week-04.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/production-images.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/production-images.md). To rebuild it, see [Prompt 3](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-3) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-04).

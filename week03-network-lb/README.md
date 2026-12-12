@@ -58,9 +58,8 @@ docker compose down                                          # stop; add -v to d
 | `/lb/healthz` and `/api/healthz` | 200 | 200 and 200 |
 | DevTools | Clean | To check on the recorded run |
 
-The run sheet with commands and video timing is FirstFrost `docs/qa/week-03.md`.
+The walkthrough with commands is FirstFrost [`docs/qa/network-and-load-balancer.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/network-and-load-balancer.md).
 
 ## AI use
 
-Prompts, Claude's pre-check findings with repros, and my own findings are in FirstFrost
-`docs/ai-disclosure/week-03.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/network-and-load-balancer.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/network-and-load-balancer.md). To rebuild it, see [Prompt 2](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-2) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-03).

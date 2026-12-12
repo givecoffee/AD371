@@ -67,4 +67,4 @@ and `document.cookie` in the console should not include it.
 
 ## AI use
 
-Prompts and what I changed are logged in FirstFrost's `docs/AI-DISCLOSURE.md`.
+The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, its pre-check findings and my own review are in FirstFrost [`docs/ai-disclosure/accounts-and-roles.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/accounts-and-roles.md). To rebuild it, see [Prompt 1](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-1) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-02).

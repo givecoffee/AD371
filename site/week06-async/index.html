@@ -263,9 +263,9 @@
       <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
         <!-- Keep this true: update after the audit findings are verified. -->
-        <p>The architecture and stack are mine, set in my FirstFrost design documents before this build: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
+        <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the queue design, the worker and the tests, and ran them against a real broker. The tests caught where a reasonable-looking draft was wrong: retries by requeueing never reached the dead-letter queue on RabbitMQ 4, because the broker doesn’t count requeues, and the production bundle crashed on start even though every test passed against the source.</p>
-        <p>The findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/week-06.md">Week 06 AI disclosure</a>.</p>
+        <p>What Claude proposed, the findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/frost-check-queue.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-5">Prompt 5</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-06">rebuild spec</a>.</p>
       </div>
     </div>

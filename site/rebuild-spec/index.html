@@ -42,10 +42,9 @@
 rebuild spec</h1>
   <nav class="toc" aria-label="Weeks"><a href="#week-01">Wk 01</a><a href="#week-02">Wk 02</a><a href="#week-03">Wk 03</a><a href="#week-04">Wk 04</a><a href="#week-05">Wk 05</a><a href="#week-06">Wk 06</a><a href="#week-07">Wk 07</a><a href="#week-08">Wk 08</a><a href="#week-09">Wk 09</a><a href="#week-10">Wk 10</a></nav>
 <p>This is my specification for rebuilding each stage of FirstFrost and
-rootzone from scratch. It is not a record of the prompts I sent; those
-are in each week's AI disclosure. It is written so that a developer, or
-a coding agent, can follow it step by step and end up with the same
-system.</p>
+rootzone from scratch. It is not a record of how the current build was
+made. It is written so that a developer, or a coding agent, can follow
+it step by step and end up with the same system.</p>
 <p>The design comes from my FirstFrost documents. Each step names where
 it comes from:</p>
 <ul>
@@ -89,7 +88,21 @@ Prometheus, Grafana and Alertmanager with correlation IDs, Vitest,
 Playwright and k6, GitHub Actions pinned to SHAs with gitleaks.</li>
 <li><strong>rootzone project context</strong>: the device pipeline and
 the reasons for it.</li>
+<li><strong><a
+href="https://github.com/givecoffee/ff-prototype">ff-prototype</a></strong>
+(March 2026): my first FirstFrost front end: outdoor and indoor or
+hydroponic spaces, frost states by icon, label and color, a grow
+notebook, accessibility settings, and Open-Meteo for weather.</li>
+<li><strong><a
+href="https://github.com/givecoffee/firstfrostmvp">firstfrostmvp</a></strong>
+(June 2026): my first backend, on Postgres: spaces, plants, logs and
+tasks with UUID keys, <code>NUMERIC</code> and <code>TIMESTAMPTZ</code>,
+append-only logs, triggers and owner-only access.</li>
 </ul>
+<p>For the FirstFrost stages there are also standalone <a
+href="../rebuild-prompts/">rebuild prompts</a>, one per feature, written
+from the same documents; the source is FirstFrost <a
+href="https://github.com/givecoffee/firstfrost/blob/main/docs/REBUILD-PROMPTS.md"><code>docs/REBUILD-PROMPTS.md</code></a>.</p>
 <p>Where ADR-007 replaced something in ARCHITECTURE v2.0 (Fastify and
 SQLite became Hono and Postgres), follow ADR-007.</p>
 <p>Rules for every stage:</p>
@@ -194,6 +207,7 @@ Playwright passes at three widths with no console errors; and the
 dashboard shows a stale warning within 30 seconds of stopping a
 sensor.</p>
 <hr />
+<p><a id="accounts-and-roles"></a></p>
 <h2 id="week-02">Week 02 · FirstFrost: authentication and roles</h2>
 <p><strong>Requirement this met:</strong> authentication with role-based
 access. <strong>Goal:</strong> sign up, log in, log out, see who I am,
@@ -261,6 +275,7 @@ expired session, logout invalidates the cookie, a user can't reach admin
 routes, <code>ff_app</code> can't alter tables or read anything it
 wasn't granted.</p>
 <hr />
+<p><a id="network-and-load-balancer"></a></p>
 <h2 id="week-03">Week 03 · FirstFrost: network tiers and a load
 balancer</h2>
 <p><strong>Requirement this met:</strong> a multi-subnet network with a
@@ -307,6 +322,7 @@ replicas are unreachable from the host and from the edge; scaling to 3
 replicas needs no config change; and 40 of 40 requests answer 200 while
 one replica is stopped or killed.</p>
 <hr />
+<p><a id="production-images"></a></p>
 <h2 id="week-04">Week 04 · FirstFrost: production images and
 Compose</h2>
 <p><strong>Requirement this met:</strong> production containers and an
@@ -357,6 +373,7 @@ replica is back and healthy within seconds with no failed requests
 through the load balancer; and a scanner finds no OS packages in the API
 image.</p>
 <hr />
+<p><a id="gardens-and-journals"></a></p>
 <h2 id="week-05">Week 05 · FirstFrost: relational and document data</h2>
 <p><strong>Requirement this met:</strong> polyglot persistence: a
 relational store and a NoSQL store, each used for what it does best.</p>
@@ -400,9 +417,12 @@ fields. The document's <code>_id</code> is the planting's UUID.
 pushes the entry (409 past it). Copy the garden and crop names in, and
 update them when a garden is renamed. <strong>[kept:
 ADR-011]</strong></li>
-<li>Journals are append-only from the API: entries are added, not
-edited. <strong>[mine: backend brief, Design Decisions for append-only
-logs]</strong></li>
+<li>My backend brief makes logs append-only. <strong>[mine: backend
+brief, Design Decisions for append-only logs]</strong> The build departs
+from this: the owner can edit an entry's note and delete an entry
+(<code>PATCH</code> and <code>DELETE</code> on
+<code>/api/plantings/:id/journal/entries/:entryId</code>). For the
+append-only version, leave those two routes out.</li>
 <li>MongoDB users: <code>ff_app</code> gets a custom role with only
 <code>find</code>, <code>insert</code>, <code>update</code> and
 <code>remove</code> on <code>journals</code> (not
@@ -415,6 +435,7 @@ and MongoDB shows each delete rule working, CHECKs refusing bad rows,
 cross-owner access returning 404, and the journal cap enforced
 atomically.</p>
 <hr />
+<p><a id="frost-check-queue"></a></p>
 <h2 id="week-06">Week 06 · FirstFrost: queued frost checks</h2>
 <p><strong>Requirement this met:</strong> asynchronous integration with
 REST and a message queue. <strong>Goal:</strong> a frost check for a
@@ -425,7 +446,7 @@ garden runs in a worker, apart from the request, and never disappears.
 dead-letter queue. <strong>[mine: ADR-007]</strong></li>
 <li>Migration <code>0004</code>: a <code>frost_checks</code> job table
 in Postgres (status <code>queued</code>, <code>processing</code>,
-<code>done</code> or <code>failed</code>, attempts, result).
+<code>completed</code> or <code>failed</code>, attempts, result).
 <strong>[kept: ADR-012]</strong></li>
 <li><code>POST /api/gardens/:id/frost-checks { "lowC": -2 }</code>:
 validate the low (−60 to 20 °C) and the owner, insert the job as
@@ -453,10 +474,10 @@ for the exact permissions]</strong></li>
 <li>The worker: prefetch 1; claim the job with
 <code>UPDATE … WHERE status IN ('queued','processing')</code> so a
 duplicate is skipped; ACK only after the result is saved; send failures
-to the retry queue, and to the dead-letter queue after 4 deliveries;
-exit on a lost connection and let Docker restart it; on
-<code>SIGTERM</code>, finish the job in hand within 12 seconds.
-<strong>[kept: ADR-012]</strong></li>
+to the retry queue, and on the third failed attempt mark the job
+<code>failed</code> and send it to the dead-letter queue; exit on a lost
+connection and let Docker restart it; on <code>SIGTERM</code>, finish
+the job in hand within 12 seconds. <strong>[kept: ADR-012]</strong></li>
 <li>The broker container: non-root, read-only root, all capabilities
 dropped. Only <code>compose.dev.yaml</code> binds AMQP and the UI, to
 <code>127.0.0.1</code>. <strong>[mine: decision log]</strong></li>
@@ -467,6 +488,7 @@ finish with the worker running; a stopped worker leaves jobs queued and
 they finish when it returns; a job that always fails ends in the
 dead-letter queue; the API answers 503 when the broker is down.</p>
 <hr />
+<p><a id="forecast-cache-and-autoscaling"></a></p>
 <h2 id="week-07">Week 07 · FirstFrost: forecast cache and
 autoscaling</h2>
 <p><strong>Requirement this met:</strong> caching and autoscaling.
@@ -481,8 +503,8 @@ browser and again by the API, stored as <code>numeric(3,1)</code> and
 sent. <strong>[mine: rootzone project context for coarse location; kept:
 ADR-013 for 0.1°]</strong></li>
 <li>Forecast source: Open-Meteo's daily minimum temperature for 7 days,
-in the location's time zone, validated with zod. <strong>[mine: earlier
-FirstFrost prototype]</strong></li>
+in the location's time zone, validated with zod. <strong>[mine: <a
+href="https://github.com/givecoffee/ff-prototype">ff-prototype</a>]</strong></li>
 <li>Valkey as a shared cache-aside store: key
 <code>forecast:v1:{lat}:{lon}</code>, TTL 900 seconds plus up to 10%
 jitter, <code>X-Cache: HIT</code>, <code>MISS</code> or
@@ -512,6 +534,7 @@ HIT; the API keeps answering with Valkey stopped; a spike scales
 replicas up and they come back down after it; nothing but the forecast
 host is reachable from inside.</p>
 <hr />
+<p><a id="logs-metrics-and-alerts"></a></p>
 <h2 id="week-08">Week 08 · FirstFrost: logs, metrics and alerts</h2>
 <p><strong>Requirement this met:</strong> logs, metrics and alerts.
 <strong>Goal:</strong> find any failing request by one id, see rate,
