@@ -9,7 +9,8 @@ out="$here/../site/rebuild-prompts/index.html"
 ff=https://github.com/givecoffee/firstfrost/blob/main/docs
 # Point the doc's relative links at GitHub, and the spec link at this site.
 body=$(sed -e "s|](AI-DISCLOSURE.md)|]($ff/AI-DISCLOSURE.md)|g" \
-           -e "s|](https://givecoffee.github.io/AD371/rebuild-spec/|](../rebuild-spec/|g" "$src" |
+           -e "s|](https://givecoffee.github.io/AD371/rebuild-spec/|](../rebuild-spec/|g" \
+           -e "s|checked against the code in this repository|checked against the FirstFrost code|" "$src" |
   pandoc --from markdown-smart --to html5)
 {
   cat "$here/head.html"
