@@ -1,6 +1,6 @@
 # Putting rootzone on my server
 
-rootzone runs on my RackNerd VPS (Ubuntu 24.04, Seattle) and is public at **https://rootzone.raemaffei.com**, behind a Cloudflare Tunnel.
+rootzone runs on my RackNerd VPS (Ubuntu 26.04 LTS, Seattle) and is public at **https://rootzone.raemaffei.com**, behind a Cloudflare Tunnel.
 
 ```
 visitor ─HTTPS─▶ Cloudflare ◀─outbound tunnel─ cloudflared ─▶ api:8080 ─▶ Postgres ◀─ worker ◀─ RabbitMQ ◀─ sensors
@@ -35,7 +35,7 @@ On the server, as root:
 ```sh
 adduser rae                            # pick a strong password; sudo will ask for it
 usermod -aG sudo rae
-install -d -m 700 -o rae -g rae /home/rae/.ssh
+mkdir -p /home/rae/.ssh && chown rae:rae /home/rae/.ssh && chmod 700 /home/rae/.ssh
 ```
 
 **PC**, in a second Git Bash window, copy the public key across:
@@ -68,7 +68,7 @@ sudo sshd -t && sudo systemctl restart ssh
 sudo sshd -T | grep -Ei '^(permitrootlogin|passwordauthentication|kbdinteractiveauthentication) '
 ```
 
-The last line should print `permitrootlogin no`, `passwordauthentication no` and `kbdinteractiveauthentication no`. The file is named `10-…` on purpose: sshd keeps the first value it reads, and some images ship a `50-cloud-init.conf` that turns passwords back on.
+The last line should print `permitrootlogin no`, `passwordauthentication no` and `kbdinteractiveauthentication no`. The file is named `10-…` on purpose: sshd keeps the first value it reads, and some images ship a `50-cloud-init.conf` that turns passwords back on. Ubuntu 26.04 has OpenSSH 10, which reads these settings the same way.
 
 **PC**, in a new window, prove it: `ssh rae@SERVER_IP` still works, and `ssh root@SERVER_IP` is refused. Then close the root window.
 
@@ -98,7 +98,7 @@ Security updates now install on their own. They don't reboot the server for kern
 
 ## 5. Docker, from Docker's own apt repository
 
-These are the steps from [Docker's install guide for Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Ubuntu's own `docker.io` package is older, and `compose.prod.yaml` needs Compose 2.24 or newer.
+These are the steps from [Docker's install guide for Ubuntu](https://docs.docker.com/engine/install/ubuntu/). Docker's repository has packages for Ubuntu 26.04 (`resolute`), and the `Suites:` line below picks that name up from the server itself. Ubuntu's own `docker.io` package lags behind, and `compose.prod.yaml` needs Compose 2.24 or newer.
 
 ```sh
 sudo apt install -y ca-certificates curl
@@ -136,7 +136,7 @@ exit
 Being in the `docker` group is the same as having root on this machine. That's fine on a server only I log in to.
 
 ```sh
-docker compose version                 # v2.24 or newer
+docker compose version                 # 2.24 or newer (Docker's repo ships v5)
 docker run --rm hello-world
 ```
 
