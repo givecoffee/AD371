@@ -30,6 +30,9 @@ interface Tank {
 
 const tanks = new Map<string, Tank>();
 let windowMin = 15;
+// Set from the API on first load. A public deployment hides the threshold editor;
+// the API refuses edits there anyway, so this is presentation only.
+let readOnly = false;
 let lastAlerts = new Set<string>();
 
 // ---------- tank cards (built once, then updated in place so focus survives) ----------
@@ -59,18 +62,22 @@ function buildCard(device: Device): Tank["refs"] {
     metrics[m] = { box, num, status, svg };
   }
 
-  const edit = h("button", { class: "btn ghost small", type: "button" }, "Edit thresholds");
-  edit.addEventListener("click", () => {
-    const tank = tanks.get(device.id);
-    if (tank) openEditor(tank.device, onSaved, edit);
-  });
+  let foot: HTMLElement | null = null;
+  if (!readOnly) {
+    const edit = h("button", { class: "btn ghost small", type: "button" }, "Edit thresholds");
+    edit.addEventListener("click", () => {
+      const tank = tanks.get(device.id);
+      if (tank) openEditor(tank.device, onSaved, edit);
+    });
+    foot = h("footer", { class: "tank-foot" }, edit);
+  }
 
   const card = h(
     "article",
     { class: "tank", "aria-labelledby": titleId, "data-fresh": "never" },
     h("header", { class: "tank-head" }, h("div", {}, title, h("p", { class: "tank-id" }, device.id)), fresh),
     list,
-    h("footer", { class: "tank-foot" }, edit),
+    foot,
   );
   return { card, title, fresh, metrics };
 }
@@ -194,7 +201,11 @@ function refreshRejectedSoon() {
 // ---------- data loading ----------
 
 async function loadAll() {
-  const { devices } = await api.devices();
+  const { devices, read_only } = await api.devices();
+  if (read_only && !readOnly) {
+    readOnly = true;
+    $("readonly-note").hidden = false;
+  }
   const container = $("tanks");
   const histories = await Promise.all(devices.map((d) => api.history(d.id, windowMin)));
 

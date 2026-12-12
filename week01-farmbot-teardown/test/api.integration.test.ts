@@ -51,6 +51,7 @@ describe.skipIf(!adminUrl || !apiUrl)("API", () => {
     expect(devices.map((d) => d.id)).toEqual(["tank-a", "tank-b", "tank-c"]);
     expect(devices[0]).toMatchObject({ last_ph: 6.1, ph_min: 5.5 });
     expect(devices[1]?.last_ph).toBeNull();
+    expect(((await (await app.request("/api/devices")).json()) as { read_only: boolean }).read_only).toBe(false);
   });
 
   it("returns bucketed history and validates the window", async () => {

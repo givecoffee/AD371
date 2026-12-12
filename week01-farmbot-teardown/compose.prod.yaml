@@ -1,0 +1,41 @@
+# Public server override: rootzone behind a Cloudflare Tunnel, read-only for visitors.
+# Turn it on once per server by putting this line in .env (see docs/DEPLOY.md):
+#   COMPOSE_FILE=compose.yaml:compose.prod.yaml
+#
+# - Nothing is published on the host, not even on loopback. cloudflared makes an
+#   outbound connection to Cloudflare and reaches the API as http://api:8080 on
+#   the edge network, so the firewall only has to allow SSH.
+# - The threshold editor is off (READ_ONLY): visitors can watch, not change targets.
+# - The public hostname isn't in this repo. It's the tunnel's route in the
+#   Cloudflare dashboard, so changing it needs no commit.
+
+services:
+  api:
+    ports: !reset []
+    environment:
+      READ_ONLY: "true"
+
+  cloudflared:
+    image: cloudflare/cloudflared:2026.12.0 # bump on purpose, like any dependency
+    command: ["tunnel", "run"]
+    environment:
+      TUNNEL_TOKEN_FILE: /run/secrets/cloudflared_token
+      NO_AUTOUPDATE: "true" # the image is pinned; updates come from this file
+      # The RackNerd plan has IPv4 only; "auto" (the default since 2026.4) can pick IPv6.
+      TUNNEL_EDGE_IP_VERSION: "4"
+      # Don't let Cloudflare pull diagnostics from this connector remotely.
+      TUNNEL_MANAGEMENT_DIAGNOSTICS: "false"
+    secrets: [cloudflared_token]
+    networks: [edge]
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    depends_on:
+      api: { condition: service_healthy }
+    restart: unless-stopped
+
+secrets:
+  # Made by hand on the server from the token Cloudflare shows (docs/DEPLOY.md).
+  # ./secrets/ is git-ignored.
+  cloudflared_token: { file: ./secrets/cloudflared_token }

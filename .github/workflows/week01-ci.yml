@@ -1,0 +1,81 @@
+# Checks rootzone on every pull request that touches it: types, unit and
+# integration tests, then the production stack itself (read-only API, no host
+# ports, broker permissions, pruning). The Cloudflare Tunnel isn't started here:
+# it needs the real token, which only lives on the server.
+name: Week 01 rootzone
+
+on:
+  pull_request:
+    paths: ["week01-farmbot-teardown/**", ".github/workflows/week01-ci.yml"]
+  push:
+    branches: [main]
+    paths: ["week01-farmbot-teardown/**", ".github/workflows/week01-ci.yml"]
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        working-directory: week01-farmbot-teardown
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: week01-farmbot-teardown/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck
+      - name: Unit and integration tests (throwaway Postgres)
+        run: sh scripts/test-integration.sh
+
+      - name: Production config publishes no host ports
+        run: |
+          printf 'COMPOSE_FILE=compose.yaml:compose.prod.yaml\n' > .env
+          echo placeholder > secrets/cloudflared_token
+          published=$(docker compose config --format json | jq '[.services[] | select((.ports // []) | length > 0)] | length')
+          test "$published" = 0 || { echo "::error::$published service(s) publish host ports"; exit 1; }
+          test "$(docker compose config --format json | jq -r '.services.api.environment.READ_ONLY')" = true
+
+      - name: Production stack starts and is read-only
+        run: |
+          docker compose up -d --build --wait api worker sensor-tank-a sensor-tank-b sensor-tank-c
+          docker compose exec -T api node --input-type=module -e '
+            const base = "http://127.0.0.1:8080";
+            const body = await (await fetch(base + "/api/devices")).json();
+            if (body.read_only !== true) throw new Error("API is not read-only");
+            const res = await fetch(base + "/api/devices/tank-a", {
+              method: "PATCH",
+              headers: { "content-type": "application/json" },
+              body: JSON.stringify({ name: "changed" }),
+            });
+            if (res.status !== 403) throw new Error("PATCH returned " + res.status);
+            console.log("read-only:", body.devices.length, "tanks listed, edit refused");
+          '
+
+      - name: Broker permissions (build step 1 gate)
+        run: docker compose --profile check run --rm acl-check
+
+      - name: Readings arrive, and pruning removes only old ones
+        run: |
+          sql() { docker compose exec -T postgres psql -U postgres -d rootzone -tAc "$1"; }
+          sleep 10
+          test "$(sql "SELECT count(*) > 0 FROM readings")" = t
+          sql "INSERT INTO readings (reading_id, device_id, measured_at, ph, ec, temp_c)
+               VALUES (gen_random_uuid(), 'tank-a', now() - interval '3 days', 6, 1.5, 20)"
+          KEEP_DAYS=1 sh scripts/prune.sh
+          test "$(sql "SELECT count(*) FROM readings WHERE measured_at < now() - interval '1 day'")" = 0
+          test "$(sql "SELECT count(*) > 0 FROM readings")" = t
+
+      - name: Logs on failure
+        if: failure()
+        run: docker compose ps -a; docker compose logs --tail 50
+      - name: Clean up
+        if: always()
+        run: docker compose down -v

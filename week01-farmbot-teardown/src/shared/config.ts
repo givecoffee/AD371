@@ -42,3 +42,15 @@ export function log(level: "info" | "warn" | "error", msg: string, extra: Record
     JSON.stringify({ level, msg, time: new Date().toISOString(), ...extra }),
   );
 }
+
+/**
+ * Optional on/off setting. Unset, empty, "false" or "0" is off; "true" or "1" is
+ * on. Anything else stops startup, so a typo can't quietly leave a switch off.
+ */
+export function flag(name: string): boolean {
+  const value = process.env[name];
+  if (value === undefined || value === "" || value === "false" || value === "0") return false;
+  if (value === "true" || value === "1") return true;
+  console.error(JSON.stringify({ level: "fatal", msg: "invalid configuration", setting: name, expected: "true or false" }));
+  process.exit(1);
+}
