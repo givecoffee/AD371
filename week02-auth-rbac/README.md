@@ -1,7 +1,7 @@
 # Week 02 · Authentication & RBAC
 
 This week's build lives in the portfolio repo, not here:
-[givecoffee/firstfrost](https://github.com/givecoffee/firstfrost), PR #32 (`feat/13-auth-sessions`).
+[givecoffee/firstfrost](https://github.com/givecoffee/firstfrost), PR #32 (`feat/13-auth-sessions`), tagged [`w02-auth`](https://github.com/givecoffee/firstfrost/tree/w02-auth).
 FirstFrost is the frost-alert app that grows out of rootzone. Week 02 gives it accounts,
 server-side sessions and two roles.
 
@@ -37,16 +37,19 @@ browser ──► JSON-only check (415) ──► Origin / Sec-Fetch-Site check 
 See the FirstFrost README. In short, with Docker and Node 26:
 
 ```bash
-scripts/init-secrets.sh        # writes secrets/*.txt, never committed
-docker compose up -d --wait    # Postgres 18 with both roles
-pnpm install && pnpm migrate && pnpm dev
+pnpm install
+sh scripts/init-secrets.sh     # writes local passwords to secrets/, never committed
+docker compose -f compose.yaml -f compose.dev.yaml up -d --wait postgres mongo rabbitmq valkey
+pnpm migrate && pnpm dev       # API on :8080, web on :5173
 ```
+
+If port 8080 is taken, set `PORT` in `.env`. The web app's dev proxy still expects 8080 ([FirstFrost #65](https://github.com/givecoffee/firstfrost/issues/65)), so use the API directly (curl) in that case.
 
 `.env.example` lists every setting. Real values stay in `.env` and `secrets/`, which are git-ignored.
 
 ## QA: negative cases
 
-Each row is an automated test in `apps/api/test/auth.test.ts` (29 passing).
+Each row is an automated test in `apps/api/test/auth.test.ts` (30 tests). My own run on Windows, with the results and the two bugs it found, is in the FirstFrost disclosure linked under AI use.
 
 | Try | Expected |
 | --- | --- |
