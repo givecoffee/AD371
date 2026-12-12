@@ -82,6 +82,14 @@ docker compose --profile check run --rm acl-check
 # PASS  tank-a cannot subscribe to readings
 ```
 
+![RabbitMQ users list: admin with the administrator tag, then tank-a, tank-b, tank-c and worker, each with a password](docs/screenshots/rabbitmq-users.png)
+
+*The broker has an admin, one account per tank and one for the worker, each with its own password.*
+
+![tank-a's permissions: configure and read are ^$, write is ^amq\.topic$, and its topic permission on amq.topic allows writing only to rootzone.tank-a.readings](docs/screenshots/tank-a-permissions.png)
+
+*tank-a can't configure or read anything. It can write only to `amq.topic`, and only on its own routing key, `rootzone.tank-a.readings`.*
+
 Optional RabbitMQ UI on `127.0.0.1:15672` (login `admin`, password in `secrets/rmq_admin_password`):
 
 ```sh
@@ -111,6 +119,22 @@ CI ([`week01-ci.yml`](../.github/workflows/week01-ci.yml)) runs all of these on 
 Full run sheet: [`docs/QA.md`](docs/QA.md).
 
 My run on my own Windows computer (Git Bash, Docker Desktop), in Chrome and Firefox. Broker ACL check 4/4 PASS; 43/43 tests pass and typecheck is clean under Git Bash.
+
+![Test output: 4 test files and 43 tests passed](docs/screenshots/tests-43-passed.png)
+
+*43/43 tests passing in Git Bash on my computer. The suite has grown to 57 since, and CI runs all of them.*
+
+![RabbitMQ queues: rootzone.readings and rootzone.readings.dlq, both quorum queues, running and empty](docs/screenshots/rabbitmq-queues.png)
+
+*Both queues are quorum queues. Readings dead-letter to `rootzone.readings.dlq`, and both stayed empty while the worker kept up at about 1.4 messages a second.*
+
+![Animation of the rootzone.readings queue: with no consumer, ready messages climb to 140, then the worker starts and the queue drains to zero](docs/screenshots/worker-stopped-and-started.gif)
+
+*I stopped the worker and readings waited in the queue, 140 of them with no consumer. When I started it again it cleared the backlog in seconds, with nothing redelivered or dead-lettered.*
+
+![RabbitMQ overview: 4 connections, 2 queues, 1 consumer, nothing queued, about 1.6 messages a second delivered and acked](docs/screenshots/rabbitmq-overview.png)
+
+*The broker overview during my run: nothing waiting, and every delivery acked.*
 
 | Area | Result |
 |---|---|
@@ -143,6 +167,6 @@ src/api/         Hono: REST + SSE, serves the built dashboard
 src/acl-check/   broker permission gate
 src/web/         vanilla TS + Vite dashboard, hand-built SVG sparklines, mapping page
 test/            vitest unit + integration tests
-docs/            analysis, AI disclosure, QA run sheet, deploy guide
+docs/            analysis, AI disclosure, QA run sheet, deploy guide, screenshots from my run
 compose.prod.yaml   public server: Cloudflare Tunnel, no host ports, read-only
 ```
