@@ -12,11 +12,11 @@ visitor ─HTTPS─▶ Cloudflare ◀─outbound tunnel─ cloudflared ─▶ ap
 - **HTTPS is Cloudflare's.** There's no certificate on the server to renew.
 - **The hostname lives in one place:** the tunnel's route in the Cloudflare dashboard. Moving to another subdomain or domain needs no change in this repo.
 
-Commands marked **PC** run in Git Bash on my own computer. Everything else runs on the server over SSH. `SERVER_IP` is the IPv4 address in the RackNerd welcome email, and `rae` is the server account I make in step 1.
+Commands marked **PC** run in Git Bash on my own computer. Step 1 runs as root in the RackNerd console. Everything after that runs on the server over SSH as `rae`, my own account with `sudo`, never as root. `SERVER_IP` is the IPv4 address in the RackNerd control panel.
 
-## 1. A login that isn't root, with an SSH key
+## 1. A sudo user with my SSH key
 
-RackNerd hands over the server with a root password. The goal of steps 1 and 2 is the opposite: key-only logins as a normal user, and no root login at all.
+My server refuses SSH as root (`PermitRootLogin no`) and accepts only keys, so `ssh root@SERVER_IP` gets `Permission denied (publickey)` even with the right key. That's the setting I want to keep. The first sign-in is through the **console (VNC) in the RackNerd control panel**, as root with the root password.
 
 **PC**, only if `~/.ssh/id_ed25519.pub` doesn't exist yet:
 
@@ -24,34 +24,40 @@ RackNerd hands over the server with a root password. The goal of steps 1 and 2 i
 ssh-keygen -t ed25519 -C "rae-pc"      # set a passphrase when it asks
 ```
 
-Log in as root once, with the password from the email:
-
-```sh
-ssh root@SERVER_IP
-```
-
-On the server, as root:
+In the RackNerd console, as root, make the account and give it sudo:
 
 ```sh
 adduser rae                            # pick a strong password; sudo will ask for it
 usermod -aG sudo rae
-mkdir -p /home/rae/.ssh && chown rae:rae /home/rae/.ssh && chmod 700 /home/rae/.ssh
+mkdir -p /home/rae/.ssh && chmod 700 /home/rae/.ssh
 ```
 
-**PC**, in a second Git Bash window, copy the public key across:
+Then give `rae` my public key, whichever way fits. Pasting into a VNC console often doesn't work, so it's easiest to copy a key that's already on the server or published:
 
 ```sh
-ssh root@SERVER_IP "cat >> /home/rae/.ssh/authorized_keys && chown rae:rae /home/rae/.ssh/authorized_keys && chmod 600 /home/rae/.ssh/authorized_keys" < ~/.ssh/id_ed25519.pub
+# If my key is already in root's authorized_keys:
+cp /root/.ssh/authorized_keys /home/rae/.ssh/authorized_keys
+
+# Or, if the key is on my GitHub account (GitHub publishes public keys):
+curl -fsSL https://github.com/givecoffee.keys >> /home/rae/.ssh/authorized_keys
 ```
 
-**PC**, still in the second window, check the key works before going further:
+Either way, finish with:
 
 ```sh
-ssh rae@SERVER_IP                      # should ask for the key's passphrase, not a password
-sudo -v                                # should accept rae's password
+chown -R rae:rae /home/rae/.ssh && chmod 600 /home/rae/.ssh/authorized_keys
 ```
 
-Keep the root window open until step 2 is done. If something goes wrong, it's the way back in. (The RackNerd control panel also has a console that works without SSH.)
+If a server still allows root password logins over SSH, the same commands work over `ssh root@SERVER_IP` instead of the console, and step 2 turns that off.
+
+**PC**, check the key works before going further:
+
+```sh
+ssh rae@SERVER_IP                      # asks for the key's passphrase, not a password
+sudo -v                                # asks for rae's password and accepts it
+```
+
+Keep the console open until step 2 is done. It's the way back in if SSH ever locks me out.
 
 ## 2. SSH: keys only, no root
 
@@ -70,7 +76,7 @@ sudo sshd -T | grep -Ei '^(permitrootlogin|passwordauthentication|kbdinteractive
 
 The last line should print `permitrootlogin no`, `passwordauthentication no` and `kbdinteractiveauthentication no`. The file is named `10-…` on purpose: sshd keeps the first value it reads, and some images ship a `50-cloud-init.conf` that turns passwords back on. Ubuntu 26.04 has OpenSSH 10, which reads these settings the same way.
 
-**PC**, in a new window, prove it: `ssh rae@SERVER_IP` still works, and `ssh root@SERVER_IP` is refused. Then close the root window.
+**PC**, in a new window, prove it: `ssh rae@SERVER_IP` still works, and `ssh root@SERVER_IP` is refused with `Permission denied (publickey)`. Then close the console.
 
 ## 3. Firewall: SSH only
 
@@ -129,7 +135,7 @@ sudo systemctl restart docker
 Let `rae` run Docker without sudo, then log out and back in:
 
 ```sh
-sudo usermod -aG docker rae
+sudo usermod -aG docker "$USER"
 exit
 ```
 
