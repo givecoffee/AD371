@@ -224,9 +224,10 @@ docker compose --profile check run --rm acl-check    # 4 × PASS
 
 ## 10. Keep the database small
 
-The sensors write about 130,000 rows a day and the dashboard never shows more than 24 hours. `scripts/prune.sh` deletes readings and rejected messages older than 7 days (`KEEP_DAYS` changes that). Run it nightly:
+The sensors write about 130,000 rows a day and the dashboard never shows more than 24 hours. `scripts/prune.sh` deletes readings and rejected messages older than 7 days (`KEEP_DAYS` changes that). Run it nightly with cron. RackNerd's Ubuntu 26.04 image is the minimized one and doesn't include cron, so install it first:
 
 ```sh
+sudo apt install -y cron && sudo systemctl enable --now cron
 crontab -e
 # add this line:
 20 4 * * * cd $HOME/ad371/week01-farmbot-teardown && sh scripts/prune.sh >> $HOME/rootzone-prune.log 2>&1
@@ -261,4 +262,5 @@ cloudflared is pinned in `compose.prod.yaml`. To update it, raise the tag there 
 | **502 Bad Gateway** | The route's URL is wrong. It must be `http://api:8080`. |
 | Page loads, but the dot says the stream is down | `docker compose logs api worker`; the worker or Postgres isn't healthy. |
 | `too_many_streams` | The API allows 50 live viewers at once. Raise `maxStreams` in `src/api/app.ts`, or add a Cloudflare rate-limiting rule for `/api/stream` if someone is opening them on purpose. |
+| `crontab: command not found` | The minimized image has no cron. Install it as step 10 shows. |
 | `ssh: Permission denied (publickey)` | The key isn't the one in `authorized_keys`. Get in through the RackNerd console and check `/home/rae/.ssh/authorized_keys`. |
