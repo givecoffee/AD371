@@ -78,7 +78,7 @@ Rules for every stage:
 7. Rate-limit the auth routes from day one. **[mine: ARCHITECTURE v2.0]** Signup 10 an hour per client IP; login 30 per 15 minutes per IP and 10 per 15 minutes per email. **[kept: Week 02 build]**
 8. Routes: `POST /api/auth/register`, `POST /api/auth/login`, `GET /api/auth/session`, `POST /api/auth/logout`, and an admin-only route that returns 403 for a normal user.
 9. Signup answers 409 when the email is already registered, so a person who forgot they signed up is told. **[kept: ADR-008]**
-10. Migration `0002`: limit `ff_app` to updating only the columns it needs. **[kept: Week 02 pre-check note]** Errors are plain JSON 400s with no stack; source maps are hidden and not shipped. **[kept: Week 02 pre-check notes]**
+10. Migration `0002`: limit `ff_app` to updating only the columns it needs. **[kept: Week 02 mistakes and fixes]** Errors are plain JSON 400s with no stack; source maps are hidden and not shipped. **[kept: Week 02 mistakes and fixes]**
 11. The web app uses plain CSS and a small router until the auth slice is done, then Tailwind v4 on design tokens. **[mine: ADR-004]**
 12. CI: format, lint, type check, unit tests, then integration tests against Postgres started from the same compose file and role script as local development; gitleaks; actions pinned to SHAs. **[mine: ADR-007]**
 
