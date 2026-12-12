@@ -268,7 +268,7 @@
         <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the logging, metrics, alert rules and dashboard, and ran them against real traffic. Running them is what caught the problems: the production bundle renamed every error class to two letters, so the logs said <code>Qd</code> where the source said <code>InjectedFailure</code>, and one of the alert checks compared numbers in a way that returned the count instead of yes or no.</p>
-        <p>What Claude proposed, the findings and fixes are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-7">Prompt 7</a> in the rebuild prompts.</p>
+        <p>What Claude proposed, and the 5 mistakes Claude made with how each was caught and fixed, are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-7">Prompt 7</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-08">rebuild spec</a>.</p>
       </div>
     </div>

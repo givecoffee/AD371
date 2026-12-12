@@ -36,15 +36,21 @@ The whole `week01-farmbot-teardown/` folder in one session, built in the plan's 
 3. Hono API with SSE. **Check:** the real API process streamed readings committed by the worker code (`curl -N /api/stream`).
 4. Dashboard, threshold form, mapping page. **Check:** Playwright in headless Chromium (console, network, three viewports, form edge cases, double-click).
 
-## Problems the AI's own checks caught (before I saw the code)
+## Claude's mistakes and fixes
 
-| # | What happened | Fix |
-|---|---|---|
-| 1 | The write-only `rootzone_writer` role failed every insert. `INSERT … ON CONFLICT (reading_id)` needs `SELECT` on the conflict column to detect a duplicate, which isn't obvious from the docs. | `GRANT SELECT (reading_id)`: one column, not the table. Confirmed the role still can't read `ph`. |
-| 2 | A test meant to simulate "database down" passed for the wrong reason: the connection string's port overrode the fake one. | Fixed the test, not the worker. |
-| 3 | The form only showed "min ≥ max" after every other error was fixed. Zod skips refinements while any field is invalid. | Each min/max refinement uses zod's `when` option, plus a test. |
-| 4 | At 390 px the whole page scrolled sideways. The rejected-readings table stretched its grid column (`min-width: auto`). | `main > * { min-width: 0 }`; the table scrolls in its own region. |
-| 5 | The hidden toast's empty box peeked above the bottom edge and covered a chart on mobile. Inputs without errors stretched taller than inputs with errors. | `visibility: hidden` when idle; `align-content: start` on fields. |
+What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review.
+
+| # | What Claude got wrong | How it was caught | Fix |
+|---|---|---|---|
+| 1 | **Wrong assumption.** The write-only `rootzone_writer` role failed every insert. `INSERT … ON CONFLICT (reading_id)` needs `SELECT` on the conflict column to detect a duplicate, which isn't obvious from the docs. | Claude's integration tests against real Postgres. | `GRANT SELECT (reading_id)`: one column, not the table. Confirmed the role still can't read `ph`. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
+| 2 | **Wrong assumption.** A test meant to simulate "database down" passed for the wrong reason: the connection string's port overrode the fake one. | Claude's integration tests. | Fixed the test, not the worker. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
+| 3 | **Bug.** The form only showed "min ≥ max" after every other error was fixed. Zod skips refinements while any field is invalid. | Claude's Playwright run of the form's edge cases. | Each min/max refinement uses zod's `when` option, plus a test. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
+| 4 | **Bug.** At 390 px the whole page scrolled sideways. The rejected-readings table stretched its grid column (`min-width: auto`). | Claude's Playwright run at three viewports. | `main > * { min-width: 0 }`; the table scrolls in its own region. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
+| 5 | **Bug.** The hidden toast's empty box peeked above the bottom edge and covered a chart on mobile. Inputs without errors stretched taller than inputs with errors. | Claude's Playwright run at three viewports. | `visibility: hidden` when idle; `align-content: start` on fields. Shipped in [PR #12](https://github.com/givecoffee/AD371/pull/12). |
+| 6 | **Bug.** The API's host port was hard-coded to 8080. | Fixed after the first runs on my own computers, since Docker couldn't run in Claude's workspace. | The host port is `API_PORT`, default 8080. [Commit cc96f71](https://github.com/givecoffee/AD371/pull/12/commits/cc96f71efe82c3f8fed929800cfc2679556c9884ed5c79f04758ee94dfda8892) |
+| 7 | **Bug.** The worker declared the readings queue itself, though its own comment says the broker definitions declare the queue and the worker only consumes. | Fixed after the first runs on my own computers. | The worker declares the queue passively: it only checks that the queue exists. [Commit 0d12c4a](https://github.com/givecoffee/AD371/pull/12/commits/0d12c4a84933d3c9c69eaa724b09266fcfc973ce206e7d3907457f0a1710a9fb) |
+| 8 | **Bug.** `test-integration.sh` assumed a Unix shell. Under Git Bash on Windows, Docker got a Unix-style host path and the shell rewrote container paths like `/run/secrets`. | Fixed after the first runs on my own computers. | The script gives Docker a Windows path when there is one and turns off the path rewriting; both do nothing on macOS and Linux. [Commit 77f36c3](https://github.com/givecoffee/AD371/pull/12/commits/77f36c34c662a7cc01beb0c293e6c5b9cca1c441fcfb19df03ac3bbfeb21c0ce) |
+| 9 | **Bug.** The page's Content Security Policy forbids `eval`. Zod 4 probes for it to compile faster validators; the probe is caught, but Chrome still reported a CSP issue. | Chrome's Issues panel on the dashboard. | `z.config({ jitless: true })`, set in a file the dashboard imports first, before any schema is built. [Commit 859986f](https://github.com/givecoffee/AD371/pull/12/commits/859986fdacede00e887028206eab4d998838efd8e392a3cfc4b1b40dc39718d4) |
 
 ## My verification (Rae)
 
