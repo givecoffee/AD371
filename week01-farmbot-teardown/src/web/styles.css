@@ -264,19 +264,22 @@ legend { font-weight: 650; padding: 0 .3rem; }
 .map-table .c-rootzone { width: 22%; }
 .map-table th, .map-table td { overflow-wrap: break-word; }
 .map-table tbody th { position: static; background: transparent; color: var(--ink); }
+.map-table tbody tr:last-child th { border-bottom: 0; }
 
 /* Below tablet width each row becomes a card: the role as its heading, then
    each column as a labelled block. The column headers stay for screen readers. */
 @media (max-width: 760px) {
   .map-frame { overflow: visible; border: 0; border-radius: 0; background: none; }
   .map-table, .map-table tbody, .map-table tr, .map-table th, .map-table td { display: block; }
+  .map-table colgroup { display: none; }
   .map-table thead {
     position: absolute; width: 1px; height: 1px; overflow: hidden;
     clip-path: inset(50%); white-space: nowrap;
   }
   .map-table tbody { display: grid; gap: .75rem; }
   .map-table tbody tr { background: var(--card); border: 1px solid var(--line); border-radius: var(--r); padding-bottom: .35rem; }
-  .map-table tbody th { font-size: 1rem; padding: .7rem .9rem .5rem; border-bottom: 1px solid var(--line); }
+  .map-table tbody th,
+  .map-table tbody tr:last-child th { font-size: 1rem; padding: .7rem .9rem .5rem; border-bottom: 1px solid var(--line); }
   .map-table td { border-bottom: 0; padding: .5rem .9rem 0; }
   .map-table td::before {
     content: attr(data-label); display: block; margin-bottom: .1rem;
