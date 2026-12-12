@@ -102,7 +102,7 @@ npm run typecheck
 
 CI ([`week01-ci.yml`](../.github/workflows/week01-ci.yml)) runs all of these on every pull request that touches this folder, then starts the production stack and checks that it publishes no host ports, refuses threshold edits, passes the broker ACL check and prunes only old readings.
 
-43 tests cover message validation (every malformed case above), threshold rules, the worker against real Postgres (redelivery, spoofing, unknown device, database outage), and the API (field errors, CSRF/Origin checks, body limits, no error leakage, SSE and the stream cap).
+57 tests cover message validation (every malformed case above), threshold rules, the worker against real Postgres (redelivery, spoofing, unknown device, database outage), the API (field errors, CSRF/Origin checks, body limits, no error leakage, SSE and the stream cap) and public read-only mode (edits refused before the body is read, a mistyped setting stops startup).
 
 ## QA
 
