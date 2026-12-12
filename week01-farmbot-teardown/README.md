@@ -67,6 +67,8 @@ sh scripts/up.sh                 # builds rootzone:<git sha>, starts everything
 open http://127.0.0.1:8080
 ```
 
+If something else already holds port 8080 (on my Windows computer it's Apache from the EDB Postgres installer), pick another host port: `API_PORT=8090 sh scripts/up.sh`, then open `http://127.0.0.1:8090`.
+
 Build step 1 gate, which proves the broker enforces per-device permissions:
 
 ```sh
@@ -99,14 +101,17 @@ npm run typecheck
 
 Full run sheet: [`docs/QA.md`](docs/QA.md).
 
+My run on my own Windows computer (Git Bash, Docker Desktop), in Chrome and Firefox. Broker ACL check 4/4 PASS; 43/43 tests pass and typecheck is clean under Git Bash.
+
 | Area | Result |
 |---|---|
-| Functional (live updates, stale, alerts, rejected log) | _fill in_ |
-| Threshold form edge cases | _fill in_ |
-| 1920×1080 / tablet / phone | _fill in_ |
-| Chrome **and** Firefox | _fill in_ |
-| Console errors / 404s | _fill in_ |
-| Accessibility (labels, tab order, focus) | _fill in_ |
+| Functional (live updates, stale, alerts, rejected log) | **Pass.** Live updates; a stopped `sensor-tank-b` went stale after 30 s and recovered; "Needs attention" alerts; the rejected log caught pH 99, missing EC, temperature as a string, broken JSON and a `tank-z` spoof. |
+| Threshold form edge cases | **Pass, with a note.** It refused every invalid input I tried: a name over 60 characters, non-numeric pH, pH above 14, EC max below min, water temperature outside −5 to 50 °C, empty fields. It accepts targets that are possible but unrealistic, like water at 45–50 °C. Recorded; limits unchanged. |
+| 1920×1080 / tablet / phone | **Fail.** Reservoirs and the edit form fit at all three; the mapping page's "Component by component" table clipped at all three. Fixed afterwards, not re-run on my computer yet. |
+| Chrome **and** Firefox | **Same in both.** |
+| Console errors / 404s | **Pass.** None. |
+| Accessibility (labels, tab order, focus) | **Pass.** Visible focus, sensible tab order, the form traps and returns focus, labels focus their fields. |
+| Other | 1Password showed its fill icon in the Tank name field. Fixed afterwards. Port 8080 was taken by Apache, so I ran it with `API_PORT=8090`. |
 
 ## Architectural analysis
 
