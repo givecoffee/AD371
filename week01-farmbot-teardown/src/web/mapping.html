@@ -42,19 +42,22 @@
 
     <section aria-labelledby="map">
       <h2 id="map" class="section-title">Component by component</h2>
-      <div class="table-scroll" tabindex="0" role="region" aria-labelledby="map">
-        <table class="map-table">
-          <thead>
-            <tr><th scope="col">Role</th><th scope="col">FarmBot Web App</th><th scope="col">rootzone</th><th scope="col">Same or different, and why</th></tr>
+      <!-- Explicit table roles: below tablet width the rows become stacked cards, and
+           changing a table's display can make some browsers drop its table semantics. -->
+      <div class="map-frame">
+        <table class="map-table" role="table" aria-labelledby="map">
+          <colgroup><col class="c-role"><col class="c-farmbot"><col class="c-rootzone"><col class="c-why"></colgroup>
+          <thead role="rowgroup">
+            <tr role="row"><th scope="col" role="columnheader">Role</th><th scope="col" role="columnheader">FarmBot Web App</th><th scope="col" role="columnheader">rootzone</th><th scope="col" role="columnheader">Same or different, and why</th></tr>
           </thead>
-          <tbody>
-            <tr><td>Device</td><td>FarmBot OS on a Raspberry Pi. Real-time traffic goes through the broker, but it also calls the REST API to sync sequences and designs.</td><td>One sensor container per tank, broker only</td><td><strong>Narrower.</strong> rootzone devices have no configuration to download yet, so they never touch the API or the database.</td></tr>
-            <tr><td>Broker</td><td>RabbitMQ</td><td>RabbitMQ with the MQTT plugin</td><td>Same broker. Devices speak MQTT, the worker speaks AMQP.</td></tr>
-            <tr><td>Device auth</td><td>The broker password is the device's JWT. RabbitMQ asks a Rails controller (an HTTP auth backend) about every login and topic. Logins are rate-limited in Valkey.</td><td>Static per-device broker users with topic permissions in RabbitMQ</td><td><strong>Simpler, same rule:</strong> a tank can publish only on its own topic. The trade-off: rotating a leaked password is manual, and there's no login rate limit.</td></tr>
-            <tr><td>Processing</td><td>Rails workers from one image: <code>delayed_job</code> (jobs in Postgres) and <code>rabbit_jobs</code> (telemetry and log consumers)</td><td>A small worker that consumes a durable queue</td><td>Narrower on purpose. Manual ack, idempotent insert, and a dead-letter queue after 5 failed tries.</td></tr>
-            <tr><td>Storage</td><td>PostgreSQL 17</td><td>PostgreSQL</td><td>Same. CHECK constraints enforce physical limits, and each service has its own role.</td></tr>
-            <tr><td>Browser updates</td><td>The browser connects to the broker (MQTT over WebSockets)</td><td>Server-Sent Events from the API</td><td><strong>Different.</strong> The browser never holds broker credentials, and it only sees data that's already committed. It's read-only, which is all a viewer needs.</td></tr>
-            <tr><td>Commands to devices</td><td>Yes: the app sends commands to the robot</td><td>Not yet</td><td><strong>Deliberately deferred.</strong> Automatic watering and dosing need commands, which bring retries, timeouts, safe defaults and who may trigger them. That's planned with RBAC (Week 02) and async jobs (Week 06).</td></tr>
+          <tbody role="rowgroup">
+            <tr role="row"><th scope="row" role="rowheader">Device</th><td role="cell" data-label="FarmBot Web App">FarmBot OS on a Raspberry Pi. Real-time traffic goes through the broker, but it also calls the REST API to sync sequences and designs.</td><td role="cell" data-label="rootzone">One sensor container per tank, broker only</td><td role="cell" data-label="Same or different, and why"><strong>Narrower.</strong> rootzone devices have no configuration to download yet, so they never touch the API or the database.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Broker</th><td role="cell" data-label="FarmBot Web App">RabbitMQ</td><td role="cell" data-label="rootzone">RabbitMQ with the MQTT plugin</td><td role="cell" data-label="Same or different, and why">Same broker. Devices speak MQTT, the worker speaks AMQP.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Device auth</th><td role="cell" data-label="FarmBot Web App">The broker password is the device's JWT. RabbitMQ asks a Rails controller (an HTTP auth backend) about every login and topic. Logins are rate-limited in Valkey.</td><td role="cell" data-label="rootzone">Static per-device broker users with topic permissions in RabbitMQ</td><td role="cell" data-label="Same or different, and why"><strong>Simpler, same rule:</strong> a tank can publish only on its own topic. The trade-off: rotating a leaked password is manual, and there's no login rate limit.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Processing</th><td role="cell" data-label="FarmBot Web App">Rails workers from one image: <code>delayed_job</code> (jobs in Postgres) and <code>rabbit_jobs</code> (telemetry and log consumers)</td><td role="cell" data-label="rootzone">A small worker that consumes a durable queue</td><td role="cell" data-label="Same or different, and why">Narrower on purpose. Manual ack, idempotent insert, and a dead-letter queue after 5 failed tries.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Storage</th><td role="cell" data-label="FarmBot Web App">PostgreSQL 17</td><td role="cell" data-label="rootzone">PostgreSQL</td><td role="cell" data-label="Same or different, and why">Same. CHECK constraints enforce physical limits, and each service has its own role.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Browser updates</th><td role="cell" data-label="FarmBot Web App">The browser connects to the broker (MQTT over WebSockets)</td><td role="cell" data-label="rootzone">Server-Sent Events from the API</td><td role="cell" data-label="Same or different, and why"><strong>Different.</strong> The browser never holds broker credentials, and it only sees data that's already committed. It's read-only, which is all a viewer needs.</td></tr>
+            <tr role="row"><th scope="row" role="rowheader">Commands to devices</th><td role="cell" data-label="FarmBot Web App">Yes: the app sends commands to the robot</td><td role="cell" data-label="rootzone">Not yet</td><td role="cell" data-label="Same or different, and why"><strong>Deliberately deferred.</strong> Automatic watering and dosing need commands, which bring retries, timeouts, safe defaults and who may trigger them. That's planned with RBAC (Week 02) and async jobs (Week 06).</td></tr>
           </tbody>
         </table>
       </div>
