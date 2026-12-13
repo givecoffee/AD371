@@ -228,20 +228,20 @@
       <div>
         <div class="table-wrap">
           <table class="compare">
-            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <thead><tr><th>Check</th><th>Expected</th><th>Result on my PC</th></tr></thead>
             <tbody>
-              <tr><td>12 requests</td><td>Replicas alternate</td><td>6 and 6, never the same twice in a row</td></tr>
+              <tr><td>10+ requests</td><td>Both replicas answer, about evenly</td><td>10 alternated; the script's 12 split 6 and 6</td></tr>
               <tr><td>Stop a replica mid-load</td><td>No 502</td><td>40 of 40 answered 200</td></tr>
-              <tr><td>Kill a replica mid-load</td><td>No 502</td><td>60 of 60 answered 200</td></tr>
-              <tr><td>Restart it</td><td>Back in rotation</td><td>Rejoined within seconds</td></tr>
-              <tr><td>Host to replica port</td><td>Fails</td><td>Refused on every address</td></tr>
+              <tr><td>Restart it</td><td>Back in rotation</td><td>Both replicas answered again</td></tr>
+              <tr><td>Host to replica</td><td>Fails</td><td>Timed out, from my shell and from inside Docker</td></tr>
               <tr><td>Public network to replica</td><td>Fails</td><td>The name doesn't resolve</td></tr>
               <tr><td>Health</td><td>200</td><td>Load balancer and API both 200</td></tr>
               <tr><td>Scale to three</td><td>Found without config</td><td>3, 3 and 3</td></tr>
+              <tr><td>Browser Console</td><td>Clean</td><td>Clean, after one fix</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose" style="margin-top:20px"><p>One script, <code>scripts/lb-qa.sh</code>, runs the first five checks against a live stack and prints a pass or fail for each.</p></div>
+        <div class="prose" style="margin-top:20px"><p>I ran these on my Windows PC with Docker Desktop on December 12, 2026. One script, <code>scripts/lb-qa.sh</code>, runs the first five checks against a live stack and prints a pass or fail for each; on my run it printed &ldquo;All checks passed.&rdquo;</p></div>
       </div>
     </div>
   </section>
@@ -250,9 +250,9 @@
     <div class="wrap grid">
       <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
-        <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the topology and tested it. The audit looked where generated network configs tend to be wrong: whether "private" really means unreachable, what a proxy does to the client address, and what a hardened container needs to start at all.</p>
+        <p>My own run found three problems, all fixed: the round-robin check expected strict turns, but Docker&rsquo;s DNS shuffles the replica order, so an occasional repeat is normal; the isolation checks didn&rsquo;t fit Docker Desktop or a computer with another program on port 8080; and the browser Console showed a CSP error from the validation library. My write-up of each is in <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/network-and-load-balancer.md#flaws-hallucinations-and-fixes-i-found">my findings</a>.</p>
         <p>What Claude proposed, the 5 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/network-and-load-balancer.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-2">Prompt 2</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-03">rebuild spec</a>.</p>
       </div>
