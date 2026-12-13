@@ -74,16 +74,34 @@ The architecture is mine, from my FirstFrost design documents. Claude helped imp
 
 ### Prompts
 
-These prompts are condensed to fit this documentation, because the original Claude sessions also covered ADRs from two of my previous repos. They are edited, not verbatim, and I keep the full sessions privately.
+**Build**
 
-1. Start the Week 02 build in FirstFrost ([givecoffee/firstfrost](https://github.com/givecoffee/firstfrost)). Work from the Week 02 brief, my FirstFrost decision log and the course coursework map in this project.
-2. My answers to your four setup questions:
-   - **Authentication:** my own server-side sessions, not an auth library, as in my ADR-007.
-   - **Query layer:** before I choose, lay out the main trade-offs between the options.
-   - **Scope:** the minimal monorepo foundation plus authentication, nothing beyond that.
-   - **Delivery:** write the files into my local clone, so I review and commit them myself.
-3. Use Kysely for the query layer.
-4. Summarize each architecture choice made so far and the reason behind it, then carry on with the build.
-5. Before going further, ask me about any open decisions on direction instead of making them yourself.
-6. Begin the Week 02 work on top of that foundation.
-7. Review the build against the Week 02 requirements and fill in whatever is still missing.
+```text
+Act as a senior application security engineer and TypeScript backend architect. I need authentication and role-based access control for FirstFrost, a pnpm monorepo with a Hono API on Node.js, a React 19 + Vite web app and PostgreSQL in Docker Compose, using Kysely as the query layer.
+
+The implementation must include:
+
+Server-side sessions (no auth library, no JWTs):
+- A random 256-bit token in an httpOnly, SameSite=Lax cookie, with Secure and the __Host- prefix in production.
+- Only the token's SHA-256 hash stored in Postgres, a new token on every login, deletion on logout, and a 30-day sliding expiry.
+
+Password handling:
+- Argon2id at the OWASP baseline (19 MiB, 2 iterations, 1 lane) with a 12 to 128 character policy.
+- The same 401 and a similar response time for an unknown email and a wrong password.
+
+Two roles, user and admin:
+- The role read from the database on every request, so a demotion applies on the next request.
+- Every admin route guarded on the server, and admins created only through a server-side CLI, never through the API.
+
+Request and database hardening:
+- Origin checks on state-changing requests (403), JSON-only bodies (415), schema validation with zod (400), and rate limits on login and signup (429).
+- Least-privilege Postgres roles: a migrator that owns the schema and an app role with column-limited grants, Postgres on an internal network, and secrets mounted as Docker secret files.
+
+Provide the plain SQL migrations, the API and web code, integration tests against a real Postgres with one test per negative case, ADRs for the session design and the query layer, a QA checklist, and step-by-step instructions to run and verify it on Windows (Git Bash, Docker Desktop) and on Linux.
+```
+
+**Review**
+
+```text
+Act as a security reviewer. Audit the authentication build against this checklist: password storage, server-side enforcement of every admin route, token and secret safety, and error leakage between an unknown email and a wrong password. For each item, cite the file, say whether it holds and how you confirmed it, and for anything that doesn't hold, propose the fix with a test that fails before it and passes after.
+```

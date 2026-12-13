@@ -74,35 +74,34 @@ The architecture is mine, from my FirstFrost design documents. Claude helped imp
 
 ### Prompts
 
-These prompts are condensed to fit this documentation. The first five come from the session that built Week 03 onward; the rest come from my own run on my PC.
+**Build**
 
-Act as a senior network systems architect working on FirstFrost. I need a multi-container network topology configured using Docker Compose (or Terraform/Cloud IaC) demonstrating isolated subnets and reverse-proxy load balancing for a web application. Use Caddy + Cloudflare
-
- 
+```text
+Act as a senior network systems architect. I need a segmented multi-container network topology with reverse-proxy load balancing for FirstFrost, a Hono API on Node.js with a React web app and PostgreSQL, run with Docker Compose on one Linux VPS that the internet reaches through a Cloudflare Tunnel.
 
 The architecture must include:
 
-    Two Isolated Network Subnets:
+Three fixed subnets:
+- edge (172.31.10.0/24): the only public tier, reachable from the host.
+- app (172.31.20.0/24): internal, with Docker's isolated gateway mode, so neither the internet nor the host can reach it.
+- data (172.31.30.0/24): internal and isolated, for PostgreSQL and migrations only.
 
-   - 'public_subnet': Accessible from the host/internet.
+A Caddy load balancer:
+- The only service on both edge and app, publishing 127.0.0.1:8081 so the host's reverse proxy and the tunnel need no change.
+- Upstreams found through Docker's DNS by service name, never by container IP, so scaling needs no config change.
+- Round-robin, a short dial timeout, bounded retries and passive health checks, so a stopped replica never becomes a 502.
+- X-Forwarded-For set from the real client address, so per-client rate limits keep working behind it.
 
-   - 'private_subnet': Isolated backend network with no direct external port exposure.
+At least two API replicas:
+- Scaled with an API_REPLICAS variable (default 2), on app and data only, with no published ports and no route to the internet.
+- An X-Instance header on every response and the instance id in /api/healthz, so I can see which replica answered.
+- Read-only containers with every capability dropped and no-new-privileges set.
 
-    A Load Balancer (Nginx or HAProxy):
+Provide the Compose changes, the Caddyfile, the API change with a test, an ADR for the topology, a QA script that proves round-robin, failover, isolation and health checks against a running stack, and step-by-step instructions to run and test it on Windows with Docker Desktop and on the server.
+```
 
-   - Dual-homed on both 'public_subnet' and 'private_subnet'.
+**Review**
 
-   - Exposes port 80/443 to the host.
-
-   - Configured with an upstream pool distributing requests across backend instances using Round-Robin.
-
-    At least Two Web Application Backend Replicas (e.g., Node.js, Python, or Go):
-
-   - Connected ONLY to 'private_subnet'.
-
-   - Each instance must return a unique identifier (e.g., container hostname or server ID) so I can verify which instance handled the request.
-
-   - Includes a simple health-check endpoint (/healthz).
-
-
-These have been adapted to work with open ports on my PC and with existing technology to get it pushed to the live domain. 
+```text
+Act as a senior QA engineer. Verify the load balancer and network isolation on a running stack and report each check as pass or fail with the command output as evidence: count which replica answers over repeated requests (Docker's DNS may shuffle the replica order, so judge by totals), stop one replica under load and confirm no 5xx, confirm no replica is reachable except through the load balancer (published ports, the host's network and the public network), and confirm both health endpoints return 200 and the browser console is clean. Docker Desktop runs containers in a VM, so test reachability from inside Docker's host network as well as from my shell.
+```
