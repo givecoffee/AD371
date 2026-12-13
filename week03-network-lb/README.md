@@ -74,14 +74,35 @@ The architecture is mine, from my FirstFrost design documents. Claude helped imp
 
 ### Prompts
 
-These prompts are condensed to fit this documentation. They are edited, not verbatim, and I keep the full sessions privately. The first five come from the session that built Week 03 onward; the rest come from my own run on my PC on Dec 12.
+These prompts are condensed to fit this documentation. The first five come from the session that built Week 03 onward; the rest come from my own run on my PC.
 
-1. Build Week 03 onward in FirstFrost the same way as Week 02, working from each week's brief.
-2. Make a slide deck for each week that I can use when I record the video.
-3. Where a decision is still open, decide with the full project context in mind, and make sure each assignment meets every point of its rubric.
-4. Merge when each week is done, but keep the branches, because my weekly development updates link to them. Then write the development updates, update the GitHub Pages site and the wiki, and prepare the files for the live server.
-5. Keep the video scripts and step-by-step guides out of GitHub, in private files.
-6. Let's begin the Week 03 assignment. Is there anything on my end I need to test or go through for the demo?
-7. Break down what we've done so far so I can explain it to someone, using real-world examples.
-8. Redeploy firstfrost.app with the fix.
-9. Fill in my findings section from the issues I found during the run.
+Act as a senior network systems architect working on FirstFrost. I need a multi-container network topology configured using Docker Compose (or Terraform/Cloud IaC) demonstrating isolated subnets and reverse-proxy load balancing for a web application. Use Caddy + Cloudflare
+
+ 
+
+The architecture must include:
+
+    Two Isolated Network Subnets:
+
+   - 'public_subnet': Accessible from the host/internet.
+
+   - 'private_subnet': Isolated backend network with no direct external port exposure.
+
+    A Load Balancer (Nginx or HAProxy):
+
+   - Dual-homed on both 'public_subnet' and 'private_subnet'.
+
+   - Exposes port 80/443 to the host.
+
+   - Configured with an upstream pool distributing requests across backend instances using Round-Robin.
+
+    At least Two Web Application Backend Replicas (e.g., Node.js, Python, or Go):
+
+   - Connected ONLY to 'private_subnet'.
+
+   - Each instance must return a unique identifier (e.g., container hostname or server ID) so I can verify which instance handled the request.
+
+   - Includes a simple health-check endpoint (/healthz).
+
+
+These have been adapted to work with open ports on my PC and with existing technology to get it pushed to the live domain. 
