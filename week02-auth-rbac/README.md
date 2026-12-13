@@ -74,7 +74,7 @@ The architecture is mine, from my FirstFrost design documents. Claude helped imp
 
 ### Prompts
 
-These prompts are condensed to fit this documentation, because the original Claude sessions also covered ADRs from two of my previous repos. They are edited, not verbatim, and I keep the full sessions privately.
+These prompts are condensed to fit this documentation, because the original Claude sessions also covered ADRs from two of my previous repos (linked above and in the disclosure). They are edited, not verbatim, and I keep the full sessions privately.
 
 1. Start the Week 02 build in FirstFrost ([givecoffee/firstfrost](https://github.com/givecoffee/firstfrost)). Work from the Week 02 brief, my FirstFrost decision log and the course coursework map in this project.
 2. My answers to your four setup questions:
@@ -85,5 +85,4 @@ These prompts are condensed to fit this documentation, because the original Clau
 3. Use Kysely for the query layer.
 4. Summarize each architecture choice made so far and the reason behind it, then carry on with the build.
 5. Before going further, ask me about any open decisions on direction instead of making them yourself.
-6. Begin the Week 02 work on top of that foundation.
-7. Review the build against the Week 02 requirements and fill in whatever is still missing.
+7. Review the build against the Week 02 requirements.
