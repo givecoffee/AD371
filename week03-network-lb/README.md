@@ -47,7 +47,7 @@ docker compose down                                          # stop; add -v to d
 
 ## QA summary
 
-I ran the checklist on my Windows PC (Git Bash, Docker Desktop with Engine 29.10.1) against FirstFrost main on Dec 12, 2026, and `sh scripts/lb-qa.sh` printed "All checks passed."
+I ran the checklist on my Windows PC (Git Bash, Docker Desktop with Engine 29.10.1) against FirstFrost main and `sh scripts/lb-qa.sh` printed "All checks passed."
 
 | Check | Expected | Result on my PC |
 | --- | --- | --- |
