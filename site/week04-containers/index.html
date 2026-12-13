@@ -180,9 +180,9 @@
       <h2 id="img-h">Two images</h2>
       <figure>
         <div class="stat">
-          <div><b>237 MB</b><span>API image, from scratch. The stock Node base alone is 252 MB.</span></div>
-          <div><b>83 MB</b><span>Web image: Caddy, the built app and the load-balancer config.</span></div>
-          <div><b>0.5 MB</b><span>Build context, down from 288 MB once secrets and modules were ignored.</span></div>
+          <div><b>192 MB</b><span>API image unpacked, from scratch: node and the app, with no shell, npm or apk.</span></div>
+          <div><b>59 MB</b><span>Web image: Caddy, the built app and the load-balancer config.</span></div>
+          <div><b>220 kB</b><span>Build context, down from 180 MB once secrets and modules were ignored.</span></div>
         </div>
         <div class="diagram" style="margin-top:28px">
           <svg viewBox="0 0 868 250" role="img" aria-labelledby="img-title img-desc">
@@ -202,7 +202,7 @@
             <rect class="bx" x="324" y="186" width="220" height="40" rx="8"/><text class="t-sub" x="434" y="211" text-anchor="middle">passwd and group: root, node</text>
 
             <rect class="tier" x="600" y="12" width="260" height="226" rx="10"/>
-            <text class="t-tier" x="616" y="36">FINAL · FROM SCRATCH</text><text class="t-ip" x="616" y="54">237 MB · uid 1000</text>
+            <text class="t-tier" x="616" y="36">FINAL · FROM SCRATCH</text><text class="t-ip" x="616" y="54">192 MB · uid 1000</text>
             <rect class="bx key" x="620" y="74" width="220" height="100" rx="8"/><text class="t-name" x="730" y="112" text-anchor="middle">runtime files</text><text class="t-name" x="730" y="134" text-anchor="middle">+ bundled API</text><text class="t-sub" x="730" y="156" text-anchor="middle">+ migrations</text>
             <rect class="bx" x="620" y="186" width="220" height="40" rx="8"/><text class="t-sub" x="730" y="211" text-anchor="middle">no shell, no npm, no curl</text>
 
@@ -250,7 +250,7 @@
             </tbody>
           </table>
         </div>
-        <div class="prose" style="margin-top:20px"><p>One script, <code>scripts/container-qa.sh</code>, runs 28 checks against a live stack, and CI builds both images and runs it on every pull request.</p></div>
+        <div class="prose" style="margin-top:20px"><p>One script, <code>scripts/container-qa.sh</code>, runs the checklist against a live stack, and CI builds all three images and runs it on every pull request.</p></div>
       </div>
     </div>
   </section>
