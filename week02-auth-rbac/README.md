@@ -74,7 +74,7 @@ The architecture is mine, from my FirstFrost design documents. Claude helped imp
 
 ### Prompts
 
-These prompts are condensed to fit this documentation, because the original Claude sessions also covered ADRs from two of my previous repos (linked above and in the disclosure). They are edited, not verbatim, and I keep the full sessions privately.
+These prompts are condensed to fit this documentation, because the original Claude sessions also covered ADRs from two of my previous repos (linked above and in the disclosure). 
 
 1. Start the Week 02 build in FirstFrost ([givecoffee/firstfrost](https://github.com/givecoffee/firstfrost)). Work from the Week 02 brief, my FirstFrost decision log and the course coursework map in this project.
 2. My answers to your four setup questions:
