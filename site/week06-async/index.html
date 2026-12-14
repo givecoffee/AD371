@@ -180,7 +180,7 @@
       <h2 id="flow-h">The flow</h2>
       <figure>
         <div class="stat">
-          <div><b>68 ms</b><span>From pressing the button to 202 Accepted, against the dev stack.</span></div>
+          <div><b>17 ms</b><span>From the request to 202 Accepted, on the full stack on my PC.</span></div>
           <div><b>3</b><span>Tries for a job that hits an error, five seconds apart.</span></div>
           <div><b>0</b><span>Messages lost when the worker is stopped, killed or restarted.</span></div>
         </div>
@@ -240,20 +240,21 @@
       <div>
         <div class="table-wrap">
           <table class="compare">
-            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <thead><tr><th>Check</th><th>Expected</th><th>Result on my PC</th></tr></thead>
             <tbody>
-              <tr><td>Non-blocking</td><td>202 before the work is done</td><td>202 in 68 ms</td></tr>
-              <tr><td>Burst</td><td>Queue buffers, then drains</td><td>Five checks, finished in order</td></tr>
-              <tr><td>Worker stopped</td><td>Jobs wait</td><td>Two jobs held, both finished on restart</td></tr>
-              <tr><td>Worker killed</td><td>Job delivered again, finished once</td><td>Completed on the second delivery</td></tr>
-              <tr><td>Duplicate</td><td>Nothing runs twice</td><td>Acked without rerunning</td></tr>
-              <tr><td>Failing job</td><td>Retried, then dead-lettered</td><td>Three tries, then in the dead-letter queue</td></tr>
-              <tr><td>Broker down</td><td>Clear error, nothing silent</td><td>503 with Retry-After; healthz says unavailable</td></tr>
-              <tr><td>Isolation</td><td>Other accounts get 404</td><td>404; 429 past 20 a minute</td></tr>
+              <tr><td>Non-blocking</td><td>202 before the work is done</td><td>202 in 17 ms; the page kept polling at 200</td></tr>
+              <tr><td>Burst</td><td>Queue buffers, then drains</td><td>Eight 202s; the queue peaked at 6 ready, 1 unacked</td></tr>
+              <tr><td>Worker stopped</td><td>Jobs wait</td><td>Ready 2, Consumers 0; both finished on restart</td></tr>
+              <tr><td>Worker killed</td><td>Job delivered again, finished once</td><td>Completed with attempts 2</td></tr>
+              <tr><td>Broker restarted</td><td>Waiting jobs survive</td><td>Still 2 ready; both finished</td></tr>
+              <tr><td>Duplicate</td><td>Nothing runs twice</td><td>Acked without rerunning (worker test)</td></tr>
+              <tr><td>Failing job</td><td>Retried, then dead-lettered</td><td>Three tries, then in the dead-letter queue (worker test)</td></tr>
+              <tr><td>Broker down</td><td>Clear error, nothing silent</td><td>503 with Retry-After: 30; healthz says unavailable</td></tr>
+              <tr><td>Isolation</td><td>Other accounts get 404</td><td>404; 429 past 20 a minute (API tests)</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose" style="margin-top:20px"><p>The worker’s 13 tests and the API’s 74 run against a real RabbitMQ, Postgres and MongoDB. <code>scripts/mq-qa.sh</code> stops and restarts the worker container in the full stack, and CI runs it on every pull request.</p></div>
+        <div class="prose" style="margin-top:20px"><p>I ran these by hand with curl, the RabbitMQ management UI and Chrome DevTools, then with <code>scripts/mq-qa.sh</code>, which passed every check. My run found one problem: the management UI refused the admin login until I rebuilt the broker’s users file. FirstFrost PR #79 now catches a users file that no longer matches its passwords. The worker’s tests run against a real RabbitMQ, and CI runs <code>mq-qa.sh</code> on every pull request.</p></div>
       </div>
     </div>
   </section>
@@ -265,7 +266,7 @@
         <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the queue design, the worker and the tests, and ran them against a real broker. The tests caught where a reasonable-looking draft was wrong: retries by requeueing never reached the dead-letter queue on RabbitMQ 4, because the broker doesn’t count requeues, and the production bundle crashed on start even though every test passed against the source.</p>
-        <p>What Claude proposed, the 6 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/frost-check-queue.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-5">Prompt 5</a> in the rebuild prompts.</p>
+        <p>What Claude proposed, the 10 mistakes Claude made with how each was caught and fixed, my own review, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/frost-check-queue.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-5">Prompt 5</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-06">rebuild spec</a>.</p>
       </div>
     </div>
