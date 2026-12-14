@@ -134,28 +134,30 @@ Prices change. Before relying on a total, check the line items against the [AWS 
 
 Automated: `pnpm test` runs 34 tests on the model. CI runs them with the format check, type check and build on every pull request (`.github/workflows/week09-ci.yml`).
 
-| Check                                                 | How                                                                                                    | Result                       |
-| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------ | ---------------------------- |
-| **1. Calculation**                                    |                                                                                                        |                              |
-| Baseline sums every line                              | Test: each line priced from the price list, total = sum of lines                                       | Pass, $1,341.89              |
-| Toggles recalculate live                              | Each control updates totals, chart and table on `input`, no reload                                     | Pass                         |
-| Optimized + savings = baseline                        | Test over every single lever and the full plan, in cents                                               | Pass                         |
-| A lever that costs more shows as negative savings     | Test: more instances than baseline                                                                     | Pass                         |
-| **2. Boundaries and edge cases**                      |                                                                                                        |                              |
-| 0 users, 0 traffic                                    | Unit costs show "—", totals stay finite                                                                | Pass                         |
-| Negative numbers, text, NaN, Infinity, missing values | Test: cleaned to the range, no NaN anywhere                                                            | Pass                         |
-| 10,000,000 users; 10 million GB of egress             | Test and browser run: totals finite, layout holds                                                      | Pass                         |
-| 0 instances                                           | Clamped to 1; the page warns that the fleet is too small and is a single point of failure              | Pass                         |
-| Reset                                                 | Every control back to the baseline; total $1,341.89                                                    | Pass                         |
-| **3. Responsive layout**                              |                                                                                                        |                              |
-| Desktop 1920 × 1080                                   | Headless Chromium screenshots at baseline, plan and edge values                                        | Pass, no horizontal overflow |
-| Phone 390 × 844                                       | The line-item table becomes stacked rows with labels; controls in one column                           | Pass, no horizontal overflow |
-| **4. Console and assets**                             |                                                                                                        |                              |
-| Console                                               | Scripted run at both sizes: baseline, full plan, edge values, reset                                    | Pass, 0 messages             |
-| Network                                               | Three files: the page, one JS bundle (19 kB) and one CSS file (8 kB); no 404s, no third-party requests | Pass                         |
-| Content Security Policy                               | `default-src 'none'`; only the page's own script and styles                                            | Pass                         |
+| Check                                                 | How                                                                                                       | Result                       |
+| ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | ---------------------------- |
+| **1. Calculation**                                    |                                                                                                           |                              |
+| Baseline sums every line                              | Test: each line priced from the price list, total = sum of lines                                          | Pass, $1,341.89              |
+| Toggles recalculate live                              | Each control updates totals, chart and table on `input`, no reload                                        | Pass                         |
+| Optimized + savings = baseline                        | Test over every single lever and the full plan, in cents                                                  | Pass                         |
+| A lever that costs more shows as negative savings     | Test: more instances than baseline                                                                        | Pass                         |
+| **2. Boundaries and edge cases**                      |                                                                                                           |                              |
+| 0 users, 0 traffic                                    | Unit costs show "—", totals stay finite                                                                   | Pass                         |
+| Negative numbers, text, NaN, Infinity, missing values | Test: cleaned to the range, no NaN anywhere                                                               | Pass                         |
+| 10,000,000 users; 10 million GB of egress             | Test and browser run: totals finite, layout holds                                                         | Pass                         |
+| 0 instances                                           | Clamped to 1; the page warns that the fleet is too small and is a single point of failure                 | Pass                         |
+| Reset                                                 | Every control back to the baseline; total $1,341.89                                                       | Pass                         |
+| **3. Responsive layout**                              |                                                                                                           |                              |
+| Desktop 1920 × 1080                                   | Headless Chromium screenshots at baseline, plan and edge values                                           | Pass, no horizontal overflow |
+| Phone 390 × 844                                       | The line-item table becomes stacked rows with labels; controls in one column                              | Pass, no horizontal overflow |
+| **4. Console and assets**                             |                                                                                                           |                              |
+| Console                                               | Scripted run at both sizes: baseline, full plan, edge values, reset                                       | Pass, 0 messages             |
+| Network                                               | Three files: the page, one JS bundle (19 kB) and one CSS file (8 kB); no 404s, no third-party requests    | Pass                         |
+| Content Security Policy                               | `default-src 'none'`; only the page's own script and styles                                               | Pass                         |
+| **5. Pricing audit**                                  |                                                                                                           |                              |
+| Five line items against calculator.aws, us-east-1     | EC2, the Savings Plan, RDS with gp3, the NAT Gateway and S3, priced by hand in the AWS Pricing Calculator | Pass, all five match         |
 
-The checks above were run in Claude's workspace. The video shows them again in a real browser with DevTools open.
+The 34 tests pass on my PC (Windows, Git Bash) and in CI on every pull request. The layout, console and network rows come from scripted headless Chromium runs during the build. The pricing audit is mine, and its findings are in the AI disclosure below.
 
 ## AI disclosure
 
@@ -167,32 +169,53 @@ Because my documents don't cover the calculator itself, nearly every call in the
 
 ### What the AI got right, and what I had to correct
 
-<!--
-Write this section yourself, from your own audit, with only what you actually found and checked.
+I checked the brief's pricing hallucination point myself: five line items priced by hand in the [AWS Pricing Calculator](https://calculator.aws/), US East (N. Virginia), against the rates in `prices.ts`. All five matched, so nothing in the model had to change.
 
-Use the brief's Cloud Pricing Audit Checklist:
-- Pricing hallucination check: pick at least five line items and check each unit price in the
-  AWS Pricing Calculator (calculator.aws, US East N. Virginia). Note any that differ and why
-  (for example a different region, an older rate, or Single-AZ instead of Multi-AZ).
-- Hidden egress and NAT tax: is the $0.045/GB NAT processing fee there? Is cross-AZ traffic
-  billed in both directions? Is the NAT's public IPv4 address billed?
-- Availability safeguards: does any lever drop Multi-AZ, put the database or the only copy of
-  state on Spot, or leave one instance? Try instance count 1 and see what the page says.
-- Formula and math: does optimized + savings = baseline at every setting? Do Savings Plan and
-  reserved rates come from the price list rather than a percentage off? Any NaN with empty,
-  negative or huge inputs?
+| Line item                                               | Model's rate                                           | AWS Pricing Calculator |
+| ------------------------------------------------------- | ------------------------------------------------------ | ---------------------- |
+| EC2 t3.xlarge, On-Demand                                | $0.1664 an hour                                        | Match                  |
+| EC2 t4g.large, Compute Savings Plan, 1 year, no upfront | $0.0485 an hour (On-Demand $0.0672)                    | Match                  |
+| RDS for PostgreSQL db.m5.large, Multi-AZ, with gp3      | $0.356 an hour; $0.23 per GB-month                     | Match                  |
+| NAT Gateway                                             | $0.045 an hour; $0.045 per GB processed                | Match                  |
+| S3 Standard and Glacier Instant Retrieval               | $0.023 and $0.004 per GB-month; $0.03 per GB retrieved | Match                  |
 
-For each finding: what the AI produced, why it's a problem, what you changed (link the commit).
-If something was right, say what you checked and how.
--->
+What the audit taught me is that a price is only comparable when the configuration is the same:
 
-No problems from runs on my own hardware are on record for this week. Claude's audit against this checklist is in the next section, kept apart from my own findings until I confirm them.
+- **Regional NAT Gateway.** The calculator now defaults to a Regional NAT Gateway, which bills its hourly charge in every Availability Zone. With its defaults of three zones and five gateways, the hours alone came to $492.75 a month before any data moved, against $32.85 for the one zonal gateway the model prices. Choosing the standard zonal gateway matched the model exactly.
+- **RDS deployment option.** My first RDS estimate came to $0.49 an hour because its configuration wasn't the model's. Set to db.m5.large with a Multi-AZ standby, it matched $0.356.
+- **Read the line items, not the summary.** The calculator's NAT estimate showed a total of $0.00 while its own breakdown added up to $32.89.
+
+The other three checklist points (hidden egress and NAT charges, availability safeguards, formula and math) are covered by the unit tests and by Claude's audit below.
+
+### Prompts
+
+**Build**
+
+```text
+Act as a senior cloud FinOps engineer and solutions architect. Build an interactive cloud cost calculator for a 50,000-user web application on AWS in us-east-1, as a static TypeScript page deployed to GitHub Pages.
+
+Requirements:
+- Price a baseline architecture line by line: an Application Load Balancer, an On-Demand EC2 fleet, RDS for PostgreSQL Multi-AZ with gp3 storage, a NAT Gateway with its data processing and public IPv4 address, S3, internet egress tiers and cross-AZ transfer.
+- Take every unit price from the AWS Price List Bulk API offer files, and record each price's offer file, version and usage type so anyone can check it again. No prices from memory.
+- Model the optimization levers as toggles: right-sizing to Graviton with burst credits, Compute Savings Plans and RDS reserved instances (1 year, no upfront, from their own price files, never a percentage off), a CDN in front of the origin, an S3 gateway endpoint, and lifecycle rules to a colder storage tier.
+- Keep availability: no lever drops Multi-AZ, puts state on Spot or leaves a single instance without a warning, and the trade-offs that were left out on purpose are written down.
+- Do all money in whole cents so optimized plus savings always equals the baseline. Clean every input so empty, negative, huge or non-numeric values never produce NaN or Infinity.
+- Show the totals, the savings, a chart and the line items, updating live, with unit cost per daily user and per 10,000 requests. Work on desktop and phone, load in three requests with no third-party scripts, and ship a strict Content Security Policy.
+
+Deliverables: the source, unit tests for the model including every lever on its own and adversarial inputs, a CI workflow that runs the format check, type check, tests and build, and a README with the bill of materials, the optimization strategy and how each number is calculated.
+```
+
+**Review**
+
+```text
+Act as a principal FinOps reviewer auditing a cloud cost model before it is presented. Check at least five line items against the AWS Pricing Calculator in us-east-1 with matching configurations, and report any difference with its cause, such as region, deployment option, NAT Gateway type or an outdated rate. Confirm that NAT Gateway hours, NAT data processing at $0.045 per GB, the public IPv4 charge and cross-AZ transfer in both directions are all billed. Confirm that no optimization removes Multi-AZ, moves the database or the only copy of state to Spot, or leaves a single instance unflagged. Verify that optimized plus savings equals the baseline at every setting, that commitment rates come from the price list, and that no input produces NaN. Report pass or fail for each with evidence.
+```
 
 ### Claude's audit against my checklist
 
 Claude went through the checklist above after the build, by reading the code and docs; it also ran the page's tests and checked prices against AWS's price files. These are Claude's findings, not mine, until I confirm them. **Open** marks something that isn't fixed yet.
 
-- **Pricing check:** Claude compared 12 line items with AWS's own Price List files for us-east-1, the same files and versions the page cites: S3 Standard's three storage tiers, Standard-IA and Glacier Instant Retrieval storage and retrieval, PUT and GET requests, the four internet egress tiers, cross-AZ transfer, the public IPv4 address, and CloudFront's egress tiers and HTTPS requests. All match. Not checked: EC2, RDS, the NAT Gateway and the Savings Plans, whose price files are too large to fetch in Claude's workspace, so those still need the AWS Pricing Calculator.
+- **Pricing check:** Claude compared 12 line items with AWS's own Price List files for us-east-1, the same files and versions the page cites: S3 Standard's three storage tiers, Standard-IA and Glacier Instant Retrieval storage and retrieval, PUT and GET requests, the four internet egress tiers, cross-AZ transfer, the public IPv4 address, and CloudFront's egress tiers and HTTPS requests. All match. Claude couldn't fetch the EC2, RDS, NAT Gateway and Savings Plans price files in its workspace; I checked those in the AWS Pricing Calculator, above.
 - **Hidden egress and NAT tax:** the $0.045 per GB NAT processing fee is billed, with the gateway's hourly charge and its public IPv4 address; cross-AZ traffic is billed on both sides, $0.01 each way. A unit test covers the NAT lines.
 - **Availability safeguards:** no lever drops Multi-AZ or puts anything on Spot. An instance count of 1 is allowed, but the page flags it (unit test "flags a single instance"). The single NAT Gateway sits in one AZ; the README says so, and the page can price one per AZ.
 - **Formula and math:** savings is worked out as baseline minus optimized, so the two always add up, and the Savings Plan and reserved rates come from their own price files, not a percentage off. Claude ran the 34 unit tests (all pass) and 4,000 extra cases with empty, negative, huge and non-number inputs: no NaN anywhere.

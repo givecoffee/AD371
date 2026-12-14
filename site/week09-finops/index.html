@@ -169,8 +169,6 @@
     <div class="actions">
       <a class="btn primary" href="calculator/">Open the calculator</a>
       <a class="btn" href="https://github.com/givecoffee/AD371/blob/main/week09-finops/README.md">README, prices &amp; QA</a>
-      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
-      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
     </div>
     <p class="status"><b>Status:</b> Week 09 calculator live on this site. Prices read from the AWS Price List for us-east-1.</p>
   </div>
@@ -257,6 +255,7 @@
               <tr><td>Reset</td><td>Back to baseline</td><td>Every control and $1,341.89</td></tr>
               <tr><td>Layout</td><td>1920 × 1080 and phone</td><td>No sideways scroll; the line items stack into labelled rows on a phone</td></tr>
               <tr><td>Console</td><td>Clean</td><td>No errors or warnings; three requests, no 404s</td></tr>
+              <tr><td>Pricing audit</td><td>Rates match AWS</td><td>Five line items checked in the AWS Pricing Calculator, all five match</td></tr>
             </tbody>
           </table>
         </div>
@@ -269,10 +268,9 @@
     <div class="wrap grid">
       <h2 id="ai-h">Built with AI, audited by hand</h2>
       <div class="prose">
-        <!-- Keep this true: update after the audit findings are verified. -->
         <p>An AI assistant drafted the model and the calculator, and pulled the prices from AWS’s price list files rather than from memory. Checking its work against the source is what kept the bill honest: the brief’s 2,000 IOPS turn out to be free at this storage size, and the smaller servers cost burst credits that a quick estimate would leave out.</p>
         <p>My FirstFrost documents set the principles here, cost as a ranked quality attribute and no floating-point money, but not this workload, which is the course’s sample profile. The calculator’s own design choices were Claude’s proposals, which I reviewed and kept; each is in the README’s decision log.</p>
-        <p>What Claude proposed, the 4 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/AD371/blob/main/week09-finops/README.md#ai-disclosure">README’s AI disclosure</a>.</p>
+        <p>What Claude proposed, the 4 mistakes Claude made with how each was caught and fixed, and my own pricing audit, five line items checked in the AWS Pricing Calculator with all five matching, are in the <a href="https://github.com/givecoffee/AD371/blob/main/week09-finops/README.md#ai-disclosure">README’s AI disclosure</a>.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-09">rebuild spec</a>.</p>
       </div>
     </div>
