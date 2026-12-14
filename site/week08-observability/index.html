@@ -243,20 +243,20 @@
       <div>
         <div class="table-wrap">
           <table class="compare">
-            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <thead><tr><th>Check</th><th>Expected</th><th>Result on my PC</th></tr></thead>
             <tbody>
-              <tr><td>Request log</td><td>JSON with route, status and request id</td><td>Every line valid JSON; id matches the response header</td></tr>
-              <tr><td>Error request</td><td>Error level with a stack</td><td><code>InjectedFailure</code>, stack into the source file</td></tr>
-              <tr><td>/metrics</td><td>HELP, TYPE, counters, buckets</td><td>RED metrics and a 500 ms bucket; 404 from outside</td></tr>
-              <tr><td>Targets</td><td>Every replica UP</td><td>One target per replica, found by name</td></tr>
-              <tr><td>Error flood</td><td>Pending, then firing</td><td>Pending within 10 s, firing at about 70 s</td></tr>
-              <tr><td>Slow requests</td><td>Latency alert fires</td><td>Firing at about 130 s</td></tr>
-              <tr><td>Recovery</td><td>Alerts clear on their own</td><td>Cleared after clean traffic</td></tr>
-              <tr><td>API stopped</td><td>One alert, not three</td><td><code>ApiDown</code> fires; the others are held back</td></tr>
+              <tr><td>Request log</td><td>JSON with route, status and request id</td><td>One JSON line per request; a caller’s id comes back in the header and the log</td></tr>
+              <tr><td>Error request</td><td>Error level with a stack</td><td><code>InjectedFailure</code>, stack at <code>src/diag/routes.ts:46</code>; the visitor saw only “Something went wrong.”</td></tr>
+              <tr><td>/metrics</td><td>HELP, TYPE, counters, buckets</td><td>All present, labelled by route template; 404 from outside</td></tr>
+              <tr><td>Targets</td><td>Every replica UP</td><td>Both replicas UP, found by name</td></tr>
+              <tr><td>Error flood</td><td>Pending, then firing</td><td>36.75% errors; firing about 90 s after the flood started</td></tr>
+              <tr><td>Alertmanager</td><td>Receives the alert</td><td><code>ApiHighErrorRate</code>, severity page</td></tr>
+              <tr><td>Recovery</td><td>Alerts clear on their own</td><td>Inactive within about a minute of the errors stopping</td></tr>
+              <tr><td>Slow requests and API stopped</td><td>Latency alert fires; one alert, not three</td><td>Pass in <code>scripts/obs-qa.sh</code></td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose" style="margin-top:20px"><p>The API’s 109 tests run against real databases, 15 of them on logs and metrics. <code>promtool</code> tests every alert rule, including the cases that must stay quiet, and <code>scripts/obs-qa.sh</code> injects real errors into the full stack in CI and waits for the alerts to fire and clear.</p></div>
+        <div class="prose" style="margin-top:20px"><p>I ran these on my Windows PC with Docker Desktop, by hand with curl, Prometheus, Alertmanager and Grafana, then with <code>scripts/obs-qa.sh</code>, which passed every check. My run found that each replica’s own health check wrote a log line every 15 seconds, so a quiet log was mostly health checks; FirstFrost PR #81 logs a passing one at debug. It also found that three slow requests on an idle app turn the dashboard’s p95 tile red while the latency alert stays quiet, because the alert needs real traffic first.</p><p><code>promtool</code> tests every alert rule, including the cases that must stay quiet, and CI runs <code>scripts/obs-qa.sh</code> against the full stack on every pull request.</p></div>
       </div>
     </div>
   </section>
@@ -265,10 +265,9 @@
     <div class="wrap grid">
       <h2 id="ai-h">My architecture, built with AI</h2>
       <div class="prose">
-        <!-- Keep this true: update after the audit findings are verified. -->
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>An AI assistant drafted the logging, metrics, alert rules and dashboard, and ran them against real traffic. Running them is what caught the problems: the production bundle renamed every error class to two letters, so the logs said <code>Qd</code> where the source said <code>InjectedFailure</code>, and one of the alert checks compared numbers in a way that returned the count instead of yes or no.</p>
-        <p>What Claude proposed, the 5 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-7">Prompt 7</a> in the rebuild prompts.</p>
+        <p>My own run found four more: health checks crowding the log, a stale setup in the walkthrough, a histogram that looked empty on one replica, and the idle p95 tile. What Claude proposed, the 5 mistakes Claude made with how each was caught and fixed, my findings and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-7">Prompt 7</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-08">rebuild spec</a>.</p>
       </div>
     </div>
