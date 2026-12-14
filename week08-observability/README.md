@@ -119,6 +119,32 @@ My run found four things. Each replica's own health check wrote a request line e
 
 The walkthrough with commands is FirstFrost [`docs/qa/logs-metrics-and-alerts.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/qa/logs-metrics-and-alerts.md).
 
+## Screenshots from my run
+
+Logs, from the live request log during the incident. The 500 is logged at `error` with its request id and replica; the clean requests around it are `info`:
+
+![Live JSON request log: a 500 on /api/diag/error at error level, then 200s on /api/diag/fast and /api/diag/error at info level, each with time, service, requestId, instance, method, route, path, status_code and ms](docs/screenshots/live-json-logs.png)
+
+Metrics, read inside replica 1 on the private port, and the same path refused from outside:
+
+![metrics.sh 1 output: HELP and TYPE lines for http_requests_total, http_request_duration_seconds and http_requests_in_flight; counts for /api/healthz 200, /api/diag/fast 200 and /api/diag/error 500; then public /api/metrics 404](docs/screenshots/metrics-and-private-port.png)
+
+The dashboard on an idle app. Three slow requests are nearly all the traffic, so the p95 tile reads 889.5 ms while `ApiSlowResponses` stays quiet below its traffic floor:
+
+![Grafana FirstFrost API dashboard: 0.0 req/s, 0.00% errors, p95 889.500 ms in red, 2 replicas answering](docs/screenshots/grafana-idle.png)
+
+The dashboard during the synthetic incident: 1.4 requests a second, 36.75% errors, p95 4.8 ms, both replicas answering:
+
+![Grafana during the error loop: 1.4 req/s, error ratio 36.75%, p95 4.811 ms, 2 replicas answering, with diag/error and diag/fast climbing and 500s at 0.527 req/s](docs/screenshots/grafana-error-spike.png)
+
+`ApiHighErrorRate` firing in Prometheus, with the rule, its one-minute hold, the traffic floor and the runbook link:
+
+![Prometheus Alerts: firstfrost-api group with ApiHighErrorRate firing, value 0.1755, ApiSlowResponses and ApiDown inactive](docs/screenshots/prometheus-alert-firing.png)
+
+The same alert in Alertmanager, on the UI-only receiver with `severity="page"`:
+
+![Alertmanager: ui-only receiver with one ApiHighErrorRate alert, started 2026-12-14T03:54:15.991Z, severity page](docs/screenshots/alertmanager-alert.png)
+
 ## AI use
 
 The architecture is mine, from my FirstFrost design documents. Claude helped implement it, and I review what it produces. What Claude proposed, the 5 mistakes Claude made with how each was caught and fixed, my own review and Claude's audit against my checklist are in FirstFrost [`docs/ai-disclosure/logs-metrics-and-alerts.md`](https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/logs-metrics-and-alerts.md). To rebuild it, see [Prompt 7](https://givecoffee.github.io/AD371/rebuild-prompts/#prompt-7) in the rebuild prompts or the [rebuild spec](https://givecoffee.github.io/AD371/rebuild-spec/#week-08).
