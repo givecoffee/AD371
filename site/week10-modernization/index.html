@@ -169,8 +169,6 @@
     <div class="actions">
       <a class="btn primary" href="https://github.com/givecoffee/AD371/blob/main/week10-modernization/README.md">README, setup &amp; QA</a>
       <a class="btn" href="https://github.com/givecoffee/AD371/tree/main/week10-modernization">Code</a>
-      <!-- VIDEO: replace href, remove aria-disabled and tabindex, and change the label once the walkthrough is uploaded. -->
-      <a class="btn" href="#qa" aria-disabled="true" tabindex="-1">Video walkthrough · coming soon</a>
     </div>
     <p class="status"><b>Status:</b> Week 10 prototype runs as a local Docker Compose topology. CI builds it and runs all 21 QA checks on every pull request.</p>
   </div>
@@ -302,10 +300,9 @@
     <div class="wrap grid">
       <h2 id="ai-h">Built with AI, audited by hand</h2>
       <div class="prose">
-        <!-- Keep this true: update after the audit findings are verified. -->
         <p>An AI assistant drafted the services, the gateway and the QA script, then ran the whole stack to check them. Running it is what caught the subtle part: the first sync rule handled backorders in a way that let the two databases drift apart after a restock, which the parity check exposed before anything was cut over.</p>
         <p>The stack and the security model come from my FirstFrost design documents. The farm-stand domain, the outbox and the cutover design were Claude’s proposals, which I reviewed and kept; each is in the README’s decision log.</p>
-        <p>What Claude proposed, the 4 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/AD371/blob/main/week10-modernization/README.md#ai-disclosure">README’s AI disclosure</a>.</p>
+        <p>What Claude proposed, the 4 mistakes Claude made with how each was caught and fixed, and my own audit against the brief’s checklist, which found no big-bang, shared-database or tool claims to correct, are in the <a href="https://github.com/givecoffee/AD371/blob/main/week10-modernization/README.md#ai-disclosure">README’s AI disclosure</a>.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-10">rebuild spec</a>.</p>
       </div>
     </div>
