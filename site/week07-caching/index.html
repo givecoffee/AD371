@@ -241,20 +241,21 @@
       <div>
         <div class="table-wrap">
           <table class="compare">
-            <thead><tr><th>Check</th><th>Expected</th><th>Result</th></tr></thead>
+            <thead><tr><th>Check</th><th>Expected</th><th>Result on my PC</th></tr></thead>
             <tbody>
-              <tr><td>First request</td><td>From the source, <code>X-Cache: MISS</code></td><td>500.8 ms from the simulated source</td></tr>
-              <tr><td>Second request</td><td>From the cache, under 20 ms</td><td>2 ms median; 0.5 ms of it in Valkey</td></tr>
-              <tr><td>In Valkey</td><td>One key per place, with a TTL</td><td>Key for the rounded cell, TTL 900–990 s</td></tr>
-              <tr><td>Ten at once</td><td>One call to the source</td><td>One call; the other nine waited for it</td></tr>
-              <tr><td>Valkey stopped</td><td>The app keeps working</td><td><code>BYPASS</code>, then <code>MISS</code> and <code>HIT</code> after restart</td></tr>
-              <tr><td>Load spike</td><td>More replicas, no failed requests</td><td>2 to 6 replicas; 187,961 requests, none failed</td></tr>
-              <tr><td>After the spike</td><td>Held for the window, then back to 2</td><td>Back to 2 about 25 s after the window</td></tr>
-              <tr><td>Other hosts</td><td>Refused by the proxy</td><td>Refused and logged</td></tr>
+              <tr><td>Real source</td><td>Forecast from Open-Meteo, through the proxy</td><td>Card says Open-Meteo; the proxy logged the one host it allows</td></tr>
+              <tr><td>First request</td><td>From the source, <code>X-Cache: MISS</code></td><td>163 ms, 151 ms of it Open-Meteo</td></tr>
+              <tr><td>Second request</td><td>From the cache, under 20 ms</td><td>7.5 to 9 ms; under half a millisecond of it in Valkey</td></tr>
+              <tr><td>In Valkey</td><td>One key per place, with a TTL</td><td>One key for the rounded cell; TTL started near 942 s and counted down</td></tr>
+              <tr><td>Ten at once</td><td>One call to the source</td><td>One call; the other nine waited for it (API test)</td></tr>
+              <tr><td>Valkey stopped</td><td>The app keeps working</td><td><code>BYPASS</code> in 169 ms, then <code>MISS</code> and <code>HIT</code> after restart</td></tr>
+              <tr><td>Load spike</td><td>More replicas, no failed requests</td><td>2 to 4 to 6 replicas, all ready in 25 s; 0 errors</td></tr>
+              <tr><td>After the spike</td><td>Held for the window, then back to 2</td><td>Held 6 for the 60 s window, then 6 to 3 to 2</td></tr>
+              <tr><td>Other hosts</td><td>Refused by the proxy</td><td>Refused and logged (<code>cache-qa.sh</code>)</td></tr>
             </tbody>
           </table>
         </div>
-        <div class="prose" style="margin-top:20px"><p>The API’s 94 tests run against a real Postgres and Valkey. <code>scripts/cache-qa.sh</code> and <code>scripts/scale-qa.sh</code> run against the full stack, with a k6 spike and the autoscaler, and CI runs both on every pull request.</p><p>The first spike passed its 1% error threshold and still lost 688 requests. Six replicas each opened up to ten database connections, and the database role allowed twenty. Each replica now keeps four, the role allows sixty, and the check fails on a single error. Fixing it doubled throughput, from 826 to 1,634 requests a second.</p></div>
+        <div class="prose" style="margin-top:20px"><p>I ran these by hand with curl, the Valkey CLI, the autoscaler and Chrome DevTools, then with <code>scripts/cache-qa.sh</code> and <code>scripts/scale-qa.sh</code>, which passed every check. My run found that the app was quietly on its simulated forecast, because the example settings file chose it and Compose reads that file; FirstFrost PR #80 makes Open-Meteo the default. It also found that idle replicas show short CPU spikes from their own health check, which can hold an extra replica for one more window. CI runs both scripts on every pull request.</p><p>Before my run, CI’s first spike passed its 1% error threshold and still lost 688 requests. Six replicas each opened up to ten database connections, and the database role allowed twenty. Each replica now keeps four, the role allows sixty, and the check fails on a single error. Fixing it doubled throughput, from 826 to 1,634 requests a second.</p></div>
       </div>
     </div>
   </section>
@@ -267,7 +268,7 @@
         <p>The architecture and stack are mine, set in my FirstFrost design documents: self-hosted behind Cloudflare and Caddy, my own sessions instead of an auth library, Kysely and plain SQL, TypeScript end to end. See <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/AI-DISCLOSURE.md#my-design-documents">the documents, and which calls Claude proposed</a>.</p>
         <p>Open-Meteo as the weather source, and frost shown by icon, label and color together, come from my <a href="https://github.com/givecoffee/ff-prototype">FirstFrost prototype</a>.</p>
         <p>An AI assistant drafted the cache, the proxy, the autoscaler and the tests, and ran them against a real Valkey. The checks caught where the familiar version was wrong for this setup: the Redis client’s usual expiry option is deprecated in the current release, Docker mounts a secret under its own name rather than the file’s, and the proxy’s stock start-up script needs root that the hardened container doesn’t have.</p>
-        <p>What Claude proposed, the 9 mistakes Claude made with how each was caught and fixed, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/forecast-cache-and-autoscaling.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-6">Prompt 6</a> in the rebuild prompts.</p>
+        <p>What Claude proposed, the 11 mistakes Claude made with how each was caught and fixed, my own review, and Claude’s audit against my checklist are in the <a href="https://github.com/givecoffee/firstfrost/blob/main/docs/ai-disclosure/forecast-cache-and-autoscaling.md">AI disclosure</a>. To rebuild it, see <a href="../rebuild-prompts/#prompt-6">Prompt 6</a> in the rebuild prompts.</p>
         <p>To rebuild this from scratch, step by step from my documents, see my <a href="../rebuild-spec/#week-07">rebuild spec</a>.</p>
       </div>
     </div>
