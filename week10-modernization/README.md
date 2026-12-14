@@ -80,7 +80,7 @@ sh scripts/init-secrets.sh             # random passwords for each database role
 docker compose up -d --build --wait    # gateway, monolith, inventory service, sync worker, two databases
 ```
 
-Open http://127.0.0.1:8080 for the dashboard.
+Open http://127.0.0.1:8080 for the dashboard. If port 8080 is already taken, run `export GATEWAY_PORT=8095 GATEWAY=http://127.0.0.1:8095` first and use that address; the scripts read `GATEWAY`.
 
 **Try the routing**
 
@@ -164,40 +164,44 @@ Claude proposed these and I reviewed and kept them: the farm-stand shop as the m
 
 ### What the AI got right, and what I had to correct
 
-<!--
-Write this section yourself, from your own audit, with only what you actually found and checked.
+I audited the plan and the running prototype on my own PC (Windows, Git Bash, Docker Desktop) against the brief's Modernization and Migration Audit Checklist. The AI got all four points right in the merged version:
 
-Use the brief's Modernization & Migration Audit Checklist:
-- Big-bang hallucination: does any part of the plan or code assume the monolith is switched
-  off and rewritten at once? Check the roadmap, the cutover script and the rollback note.
-- Unified ingress: does any client call a service's own port? Check compose.yaml (only the
-  gateway is published) and the dashboard's fetch calls (same origin only).
-- Dual-write and data decoupling: do the two services ever share tables? How does a legacy
-  order reach the inventory database, and what happens when the legacy count goes negative?
-  Is the rollback limit after cutover stated honestly?
-- Tool viability: is each tool in "Tools evaluated" described the way its own docs describe
-  it? In particular, does anything claim a server migrator (AWS Application Migration
-  Service) can extract business logic?
+- **Big-bang rewrite:** none. The roadmap moves one domain at a time and the monolith keeps serving users and orders throughout. The cutover is a gateway reload, and `sh scripts/cutover.sh legacy` rolls it back.
+- **Unified ingress:** `compose.yaml` publishes one port, the gateway's, and the dashboard's only `fetch` call takes a relative path, so the client never learns a service's own address.
+- **Data decoupling:** the two databases share no tables. The legacy database holds `app_user`, `product`, `inventory`, `orders`, `order_line` and `outbox`; the inventory database holds `item`, `adjustment`, `applied_event` and `sync_state`. Changes cross only through the outbox and the sync worker, and the rollback limit after cutover is stated in the roadmap.
+- **Tool viability:** I compared the AWS Application Migration Service and AWS DMS rows with AWS's own documentation. Application Migration Service is described as a rehost that can't split out a domain, and DMS as moving data, not business logic, which matches what AWS says.
 
-For each finding: what the AI produced, why it's a problem, what you changed (link the commit).
-If something was right, say what you checked and how.
--->
+What I had to correct was in the build, not the strategy: Claude's mistakes in the next table were each caught by a failing check or the type check and fixed before the merge, and the console claim was corrected in PR #99.
 
-No problems from runs on my own hardware are on record for this week. Claude's audit against this checklist is in the next section, kept apart from my own findings until I confirm them.
+### Prompts
 
-### Claude's audit against my checklist
+**Build**
 
-Claude went through the checklist above after the build, by reading the code and docs; Claude's workspace couldn't run Docker, so none of it was run against the stack. These are Claude's findings, not mine, until I confirm them. **Open** marks something that isn't fixed yet.
+```text
+Act as a senior cloud architect and application modernization specialist. Modernize a legacy farm-stand monolith (users, orders and inventory in one Node.js process with one PostgreSQL database) using the Strangler Fig pattern, as a working prototype on Docker Compose.
 
-- **Big-bang:** the roadmap moves one domain at a time and keeps the monolith running; the cutover is a gateway reload, and rolling back is one command.
-- **Unified ingress:** only the gateway publishes a port, on 127.0.0.1, and the dashboard calls same-origin `/api/...` paths only.
-- **Dual-write and data decoupling:** the two services have separate databases on separate networks, and only the sync worker joins both. A legacy order reaches inventory through the outbox and the sync, and a negative legacy count becomes a backorder. The rollback limit after cutover is stated in the roadmap.
-- **Tool viability:** each row in "Tools evaluated" matches what the tool's own documentation says it does, and Application Migration Service is described as a rehost that can't split out a domain.
-- No problem found.
+Requirements:
+- An incremental, phased roadmap: assessment, strangler proxy, component extraction, cutover, then retiring the legacy tables. No big-bang rewrite: the monolith keeps serving its routes for the whole migration, and every step can be rolled back.
+- One API gateway (Caddy) as the only published port, on loopback. It routes /api/users and /api/orders to the monolith and /api/inventory to the new service after cutover, and returns a fast JSON 502 when an upstream is down. Clients never change their base URL.
+- The monolith keeps its legacy response format. The extracted inventory service (Hono with input validation) owns its own database and returns a modern payload and real status codes.
+- No shared tables and no dual writes from application code. Keep the two databases in step with a transactional outbox, a backfill from a consistent snapshot, and an idempotent sync worker. Handle the legacy app's negative stock without breaking parity, and state the rollback limit after cutover honestly.
+- The cutover is a graceful gateway reload with zero failed requests under load, and rollback is one command.
+- Least privilege throughout: a database role per service, internal networks for data, and non-root, read-only containers with all capabilities dropped.
+- A dashboard on the gateway's own origin that shows which service answered each request, with its latency, and works on desktop and phone.
+- Evaluate real migration tools (AWS DMS, Debezium, AWS Application Migration Service, Azure Migrate, Docker, Flyway or Liquibase) by what each is actually designed to do.
+
+Deliverables: the Compose topology, gateway configuration, source for both services and the sync worker, unit tests, a QA script that proves routing, parity, sync, zero-downtime cutover, fault isolation and rollback, a CI job that runs it against the full stack, and setup steps that work on Windows with Git Bash and Docker Desktop.
+```
+
+**Review**
+
+```text
+Act as a principal engineer reviewing a Strangler Fig migration before cutover. Against the running stack, verify each item and report pass or fail with evidence: every client request goes through the single gateway origin with no CORS; legacy paths are served by the monolith and the migrated path by the new service, proven by response headers; the two services share no tables, and a legacy write reaches the new database through the outbox exactly once; the cutover under load drops no requests and rolls back with one command; with the monolith stopped, the new service still answers 200 and legacy paths fail fast with a clean 502 instead of hanging; and the browser console shows no unhandled errors. Check the plan for big-bang assumptions, shared-database shortcuts, dual writes, hidden coupling through the gateway, an unstated rollback limit, and migration tools credited with capabilities their own documentation doesn't claim.
+```
 
 ### Claude's mistakes and fixes
 
-What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review and Claude's audit above.
+What Claude got wrong or missed while building this, how each one was caught, and the fix. Each row starts with its kind: **Bug**; **Security**, a gap someone could use; **Wrong assumption**, code or a test built on a belief that wasn't true; or **Wrong claim**, something Claude stated as fact that wasn't (a hallucination). This is Claude's record, kept apart from my own review above.
 
 | #   | What Claude got wrong                                                                                                                                                                                                                                   | How it was caught                                                                                                                                   | Fix                                                                                                                                                                         |
 | --- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
